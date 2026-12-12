@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>When Does Fine-Tuning Transfer Across Diffusion Model Scales?</title>
+  <meta name="description" content="Understanding model-dependent behavioral guidance across SANA and FLUX.2 diffusion model scales." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="progress-bar" id="progress-bar"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div style="display:flex;align-items:center;gap:0.65rem;">
+        <a href="../../../" class="brand">Iaroslav Ivanov</a>
+        <span style="color:#cbd5e1;">/</span>
+        <a href="../../" style="font-size:0.9rem;font-weight:500;color:#64748b;text-decoration:none;">Blog</a>
+      </div>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="#mechanism">Overview</a>
+        <a href="#theory">Why it fails</a>
+        <a href="#results">Results</a>
+        <a href="#compute">Compute</a>
+        <a href="#gallery">Generations</a>
+        <a href="#ledger">Claim ledger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- EDITORIAL HERO (PURE WHITE, ZERO CARD CHROME) -->
+    <section class="hero">
+      <div class="col-prose">
+        <p class="doc-meta">Working manuscript v0.5 — December 11, 2026 — SANA &amp; FLUX.2</p>
+        <h1 class="hero-title">
+          When Does Fine-Tuning Transfer Across Diffusion Model Scales?
+        </h1>
+        <p class="hero-lead">
+          We test whether a small diffusion model's velocity edit can steer a frozen model up to 8× larger. Global grayscale style and SANA Left/Right positioning transfer cleanly; most of the counting gain is reproduced by random-data controls, and on FLUX.2 counting shows no significant gain.
+        </p>
+        <p class="main-lesson"><strong>Main lesson.</strong> A gain over the base model is not proof that a skill transferred. Most of our counting gain is reproduced by teachers trained on random images of the same prompts. Compare against random-data and equal-strength controls, a tuned direct LoRA and full cost before claiming transfer.</p>
+        <p class="doc-authors">Iaroslav Ivanov</p>
+
+        <!-- Clean tabular summary strip (no bubbly SaaS cards) -->
+        <dl class="summary-strip">
+          <div>
+            <dt>Grayscale transfer (3 pairs)</dt>
+            <dd class="num-green">+66.9 to +79.5 pp</dd>
+            <dd class="sub-note">FLUX.2 direct style baseline: 91.8%</dd>
+          </div>
+          <div>
+            <dt>SANA 1.6B Left/Right</dt>
+            <dd class="num-blue">24.4% → 51.9%</dd>
+            <dd class="sub-note">+15.8 pp vs 3-seed direct; Left/Right only</dd>
+          </div>
+          <div>
+            <dt>FLUX.2 counting vs control</dt>
+            <dd class="num-red">+0.4 pp (n.s.)</dd>
+            <dd class="sub-note">Overcount errors rise 9% → 27%</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- FIGURE 1: FULL-BLEED PURE-WHITE 1080p60 VIDEO -->
+      <figure class="col-wide figure-block" id="mechanism">
+        <div class="video-frame">
+            <video
+              id="fig1-video"
+              class="seamless-video"
+              src="assets/fig1_two_outcomes.mp4?v=3"
+              autoplay
+              loop
+              muted
+              playsinline
+            ></video>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 1. Two outcomes of prediction-space proxy transfer.</strong>
+          Fine-tune a small model with LoRA ($S_0 \to S_1$) and add its velocity difference $d_S = v_{S_1} - v_{S_0}$ to the frozen target $L_0$ at each denoising step ($v_{\text{proxy}} = v_{L_0} + \alpha\,d_S$). Top: when task behaviors align (Grayscale style, SANA Left/Right), frozen targets shift cleanly with zero target gradient steps. Bottom: on FLUX.2 counting the same fixed correction can overshoot; overcounting rises from 9% to 27% on validation at strength 1. Posterior mismatch ($q_L \gg q_S$) is our hypothesis for this, not an established cause.
+        </figcaption>
+      </figure>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 1 -->
+    <section class="content-section">
+      <div class="col-prose">
+        <h2>The promise and the catch of cross-scale transfer</h2>
+        <p>
+          Adapting large text-to-image generators like FLUX.2 32B or SANA 4.8B is costly in memory and compute. Prediction-space proxy transfer offers an appealing alternative: fine-tune a smaller backbone in the same latent family (0.6B or 4B), subtract the untuned small model's velocity field, and add that behavioral delta to the frozen target during sampling.
+        </p>
+        <p>
+          If learned skills were universally portable across scale, large-model adaptation would reduce to cheap small-model tuning. Across three model pairs and matched controls, we instead observe a sharp task dependence:
+        </p>
+        <ul class="editorial-list">
+          <li><strong>Grayscale style transfers cleanly across all pairs:</strong> held-out grayscale rate rises from 1.5–2.8% to 68.4–82.0%, while RGB-trained controls remain at baseline (1.5–3.0%).</li>
+          <li><strong>Left/Right positioning transfers on SANA 1.6B, but does not generalize vertically:</strong> accuracy rises from 24.4% to 51.9% (+15.8 pp over 3-seed direct LoRA at 36.1%, +4.8 pp over ordinary teachers at matched strength), yet Above/Below shows no gain over random teachers.</li>
+          <li><strong>Exact object counting is control-dominated and fails on FLUX.2:</strong> most gains on SANA are replicated by random-data fine-tuning, and FLUX.2 4B → 32B shows no significant improvement: +2.0 pp [−1.0, +4.9] over base and +0.4 pp [−1.7, +2.5] over random teachers.</li>
+        </ul>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 2: WHY IT FAILS + 46s NARRATIVE SPHERE VIDEO -->
+    <section class="content-section" id="theory">
+      <div class="col-prose">
+        <h2>Why a fixed small-model edit can oversteer a larger model</h2>
+        <p>
+          In Appendix A, we derive an exact flow-matching reward-response identity for binary rewards $r \in \{0, 1\}$. Under exponential reward tilting with strength $\beta$, the exact velocity correction for model $M$ is:
+        </p>
+        <div class="equation-display">
+          $$\Delta v_M(x, t, c) = \bigl(q_M^{\beta} - q_M\bigr)\,b_M, \qquad C_M = q_M(1 - q_M)\,b_M$$
+        </div>
+        <p>
+          Here $q_M = \Pr_M(r = 1 \mid x, t, c)$ is the model's conditional probability of succeeding from the noisy latent state $x_t$, and $b_M = m_M^{+} - m_M^{-}$ is the directional difference between successful and failing paths. Even when small and large models agree perfectly on direction ($b_L = b_S$), their required magnitudes diverge whenever $q_L \neq q_S$. If the large model already succeeds ($q_L = 0.95$) while the small model struggles ($q_S = 0.20$), the small model's correction is <strong>6.6× too strong</strong> and pushes trajectories past the target.
+        </p>
+      </div>
+
+      <!-- FIGURE 2: FULL-BLEED 46s SPHERE WALKTHROUGH -->
+      <figure class="col-wide figure-block" id="sphere-section">
+        <div class="video-frame">
+            <video
+              id="fig2-video"
+              class="seamless-video"
+              src="assets/fig2_sphere_story.mp4?v=4"
+              autoplay
+              loop
+              muted
+              playsinline
+            ></video>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 2. Step-by-step walkthrough across both model families (44s seamless loop).</strong>
+          Each family uses its own small teacher (SANA 0.6B → 1.6B/4.8B; FLUX.2 4B → 32B) within its shared latent space. LoRA patches cannot be copied across incompatible backbone shapes; velocity-space injection transfers Grayscale style and SANA Left/Right cleanly, but can overshoot on FLUX.2 counting where $q_L \gg q_S$.
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE PLAYGROUND (CLEAN HAIRLINE CONTAINER) -->
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Interactive check: posterior mismatch ($q_S$ vs $q_L$)</h3>
+            <p class="panel-sub">Analytical binary-endpoint model (Appendix A, $\beta = 1$). Not neural-model measurements.</p>
+          </div>
+          <div class="tab-bar" id="flow-presets">
+            <button class="tab-btn active" data-preset="oversteer">FLUX counting ($q_S{=}0.20, q_L{=}0.95$)</button>
+            <button class="tab-btn" data-preset="style">Grayscale ($q_S{=}0.05, q_L{=}0.05$)</button>
+            <button class="tab-btn" data-preset="balanced">Matched ($q_S{=}0.50, q_L{=}0.50$)</button>
+          </div>
+        </div>
+
+        <div class="split-panel">
+          <div class="canvas-wrap flow-h">
+            <canvas id="flow-canvas" aria-label="Interactive flow matching trajectories showing oversteering"></canvas>
+          </div>
+          <div class="control-col">
+            <div class="readout-box">
+              <div class="readout-label">Source / target response ratio</div>
+              <div class="readout-big mono" id="ratio-value">6.6×</div>
+              <div class="readout-status" id="ratio-status">⚠ Severe oversteering risk</div>
+            </div>
+
+            <div class="slider-row">
+              <label for="qs-slider"><span>Source posterior $q_S$</span> <span class="mono" id="qs-value">0.20</span></label>
+              <input type="range" id="qs-slider" min="0.02" max="0.98" step="0.01" value="0.20" />
+            </div>
+            <div class="slider-row">
+              <label for="ql-slider"><span>Target posterior $q_L$</span> <span class="mono" id="ql-value">0.95</span></label>
+              <input type="range" id="ql-slider" min="0.02" max="0.98" step="0.01" value="0.95" />
+            </div>
+            <div class="slider-row">
+              <label for="flow-alpha-slider"><span>Proxy scale $\alpha$</span> <span class="mono" id="flow-alpha-value">1.00</span></label>
+              <input type="range" id="flow-alpha-slider" min="0" max="2.0" step="0.05" value="1.0" />
+            </div>
+
+            <div class="legend-inline">
+              <span><i class="sw sw-green"></i><span class="lg-text">Exact response $q^\beta - q$ ($\beta{=}1$)</span></span>
+              <span><i class="sw sw-base"></i><span class="lg-text">First-order $q(1 - q)$ (dashed)</span></span>
+              <span><i class="sw sw-red"></i><span class="lg-text">Applied proxy push $\alpha\,(q_S^\beta - q_S)$</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 3: EMPIRICAL RESULTS (SCIENTIFIC-VISUALIZATION COMPLIANT) -->
+    <section class="content-section" id="results">
+      <div class="col-prose">
+        <h2>Empirical results across style, positioning, counting, and retention</h2>
+        <p>
+          Every transfer arm is evaluated against a matched control trained with the same recipe on control data (RGB photos for grayscale; random generations for counting and spatial tasks). For counting, total gain decomposes exactly as:
+        </p>
+        <div class="equation-display">
+          $$G_{\text{total}} = G_{\text{control}} + G_{\text{select}}$$
+        </div>
+        <p>
+          All bars start at zero and run to 100%; each panel states its sample size and evaluator.
+        </p>
+      </div>
+
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3 id="results-title">Grayscale transfer across scale</h3>
+            <p class="panel-sub" id="results-meta">Held-out prompts: n = 200 per pair · Metric: mean saturation &lt; 0.10</p>
+          </div>
+          <div class="tab-bar" id="results-tabs" role="tablist">
+            <button class="tab-btn active" data-tab="style" role="tab" aria-selected="true">Grayscale style</button>
+            <button class="tab-btn" data-tab="spatial" role="tab" aria-selected="false">Left/Right (SANA)</button>
+            <button class="tab-btn" data-tab="counting" role="tab" aria-selected="false">Counting</button>
+            <button class="tab-btn" data-tab="retention" role="tab" aria-selected="false">GenEval retention</button>
+          </div>
+        </div>
+
+        <div id="results-viz"></div>
+        <p class="fig-caption" id="results-caption"></p>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 4: COMPUTE TRADE-OFF (FULL COST, v0.5) -->
+    <section class="content-section" id="compute">
+      <div class="col-prose">
+        <h2>Compute: transfer pays off only for few images</h2>
+        <p>
+          We counted everything on H200 GPUs: generating and filtering the training data, training every adapter a method needs, and generating images. Transfer and direct LoRA train on the same images. Each transferred image needs extra small-model passes and costs <strong>1.3–4.2×</strong> as much as one from a direct LoRA, so any saving in training is used up quickly. With up-front costs $F$ and per-image costs $I$:
+        </p>
+        <div class="equation-display">
+          $$N^* = \frac{F_{\text{direct}} - F_{\text{transfer}}}{I_{\text{transfer}} - I_{\text{direct}}}$$
+        </div>
+        <p>
+          Transfer is cheaper only below about 100 images (SANA 1.6B counting), 173 (FLUX.2 counting) or about 1,100 (SANA 4.8B). It is <strong>never cheaper</strong> for style on SANA 1.6B and FLUX.2, or for SANA 1.6B left/right placement. FLUX.2 training ratios of 1.4× and 7.8× compare 500 steps each: the 7.8× source was trained in bf16 and never tested, and the selected direct style LoRA needs only 200 steps. Savings at equal quality are not established.
+        </p>
+      </div>
+
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Total cost explorer</h3>
+            <p class="panel-sub">Measured H200 GPU-hours, data and training included. Both axes logarithmic. Quality is held-out accuracy (style: % gray images).</p>
+          </div>
+          <div class="tab-bar" id="compute-mode"></div>
+        </div>
+
+        <div class="split-panel">
+          <div class="canvas-wrap compute-h">
+            <canvas id="compute-canvas" aria-label="Total GPU-hours against generated images"></canvas>
+          </div>
+          <div class="control-col">
+            <div class="slider-row">
+              <label for="n-images-slider"><span>Images generated ($N$)</span> <span class="mono" id="n-images-value">100</span></label>
+              <input type="range" id="n-images-slider" min="0" max="4" step="0.05" value="2" />
+            </div>
+            <div class="kv-list" id="compute-readout"></div>
+            <div class="audit-note" id="compute-note"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 5: REAL DIFFUSION QUALITATIVE GRIDS -->
+    <section class="content-section" id="gallery">
+      <div class="col-prose">
+        <h2>Qualitative diffusion comparisons</h2>
+        <p>
+          Same-prompt, same-seed generation grids exported from our final GPU evaluation runs (6 grids, 248 images total). Correctness labels come from detectors and are sometimes wrong; no human evaluation was performed. Click any grid to inspect at full resolution.
+        </p>
+      </div>
+
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3 id="gallery-prompt-title">Grayscale style transfer — same-prompt / same-seed grid</h3>
+            <p class="panel-sub">Click image to zoom full screen</p>
+          </div>
+          <div class="tab-bar" id="gallery-tabs">
+            <button class="tab-btn active" data-sample="style">Grayscale style</button>
+            <button class="tab-btn" data-sample="spatial_main">Spatial (main)</button>
+            <button class="tab-btn" data-sample="spatial_supp">Spatial (supp.)</button>
+            <button class="tab-btn" data-sample="counting">Counting</button>
+            <button class="tab-btn" data-sample="failures">Failure modes</button>
+            <button class="tab-btn" data-sample="random">Random sample</button>
+          </div>
+        </div>
+
+        <div class="gallery-stage" id="gallery-grid"></div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- SECTION 6: CLAIM LEDGER -->
+    <section class="content-section" id="ledger">
+      <div class="col-wide">
+        <div class="panel-head">
+          <div>
+            <h2>Reproducibility &amp; claim ledger</h2>
+            <p class="panel-sub">Status of each claim in manuscript v0.5.</p>
+          </div>
+          <div class="tab-bar" id="ledger-filters">
+            <button class="tab-btn active" data-filter="all">All (11)</button>
+            <button class="tab-btn" data-filter="supported">Supported</button>
+            <button class="tab-btn" data-filter="partial">Mixed / partial</button>
+            <button class="tab-btn" data-filter="unestablished">Not established</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Claim</th>
+                <th>Current status</th>
+                <th>Classification</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="col-prose" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+      <span><strong>When Does Fine-Tuning Transfer Across Diffusion Model Scales?</strong> — Working draft v0.5</span>
+      <span><a href="../../" style="color:var(--ink);text-decoration:none;font-weight:500;">← Back to Blog</a></span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

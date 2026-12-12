@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog — Iaroslav Ivanov</title>
+  <meta name="description" content="Research blog posts and interactive visual essays." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../site.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="../" class="site-name">Iaroslav Ivanov</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="../">About</a>
+        <a href="./" class="active">Blog</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <h1 class="intro-title">Blog</h1>
+    <p class="intro-role">Research notes, interactive figures, and empirical deep dives.</p>
+
+    <ul class="post-list">
+      <li class="post-item">
+        <div class="post-meta">
+          <time datetime="2026-12-11">Dec 11, 2026</time>
+          <span class="post-tag">Diffusion</span>
+          <span class="post-tag">Cross-Scale Transfer</span>
+          <span class="post-tag">Interactive</span>
+        </div>
+        <a class="post-title" href="posts/cross-scale-diffusion-transfer/">
+          When Does Fine-Tuning Transfer Across Diffusion Model Scales?
+        </a>
+        <p class="post-excerpt">
+          Understanding model-dependent behavioral guidance across SANA (0.6B → 1.6B, 4.8B) and FLUX.2 (4B → 32B): why global style and Left/Right positioning transfer cleanly without updating target weights, while exact object counting is control-dominated and oversteers when <em>q<sub>L</sub></em> ≫ <em>q<sub>S</sub></em>. Includes 1080p60 visual walkthroughs, interactive posterior-mismatch simulator, and qualitative diffusion grids.
+        </p>
+        <a class="post-preview-video" href="posts/cross-scale-diffusion-transfer/" aria-label="Open article">
+          <video src="posts/cross-scale-diffusion-transfer/assets/fig1_two_outcomes.mp4" autoplay loop muted playsinline></video>
+        </a>
+      </li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">
+    <span>© 2026 Iaroslav Ivanov</span>
+    <span><a href="../">About</a></span>
+  </footer>
+</body>
+</html>

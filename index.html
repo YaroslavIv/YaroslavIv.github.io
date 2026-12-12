@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iaroslav Ivanov — Deep Learning Engineer &amp; Researcher</title>
+  <meta name="description" content="Personal website and research blog of Iaroslav Ivanov: multimodal embeddings, RL post-training, diffusion models, and inference optimization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="./" class="site-name">Iaroslav Ivanov</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./" class="active">About</a>
+        <a href="blog/">Blog</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <section aria-label="About">
+      <h1 class="intro-title">Iaroslav Ivanov</h1>
+      <p class="intro-role">Senior Deep Learning Engineer · Belgrade, Serbia</p>
+      <p class="intro-bio">
+        I am a deep learning engineer and researcher with 6+ years of experience building production computer vision and multimodal retrieval systems. My work centers on VLM-based embedding models — fine-tuning, distillation, multi-node training, and RL post-training (GRPO, PPO, DPO) — alongside large-scale data curation, diffusion models, and self-improving LLM agents.
+      </p>
+      <p class="intro-bio">
+        On the systems side, I enjoy taking models all the way to low-latency production with TensorRT, Triton, quantization, and custom CUDA kernels. Here I share research notes, controlled empirical studies, and visual explanations.
+      </p>
+      <div class="social-row">
+        <a href="mailto:yroslavcr@gmail.com">yroslavcr@gmail.com</a>
+        <a href="https://github.com/YaroslavIv" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/iaroslav-ivanov-b66512258" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="blog/">Research Blog</a>
+      </div>
+    </section>
+
+    <hr class="divider" />
+
+    <section aria-label="Focus areas">
+      <h2 class="section-heading">What I work on</h2>
+      <ul class="interest-list">
+        <li><strong>Multimodal retrieval &amp; VLMs:</strong> fine-tuning and distilling VLM embedding models (2B → 0.8B at 1.5× throughput), dense/hybrid ANN search (FAISS, HNSW) with int8 &amp; dimensionality compression, and Retrieval-GRPO post-training.</li>
+        <li><strong>Diffusion &amp; cross-scale transfer:</strong> studying when small-model fine-tuning transfers across diffusion scales (SANA, FLUX.2) and using diffusion models to synthesize rare and long-tail data.</li>
+        <li><strong>Data pipelines &amp; LLM agents:</strong> VLM-as-a-judge dataset cleaning at multi-million scale and self-improving knowledge/Q&amp;A agents.</li>
+        <li><strong>Training &amp; inference systems:</strong> PyTorch, FSDP, multi-node training (up to 16× H200), TensorRT, OpenVINO, Triton, quantization, C++, and CUDA.</li>
+      </ul>
+    </section>
+
+    <hr class="divider" />
+
+    <section aria-label="Background">
+      <h2 class="section-heading">Background</h2>
+      <ul class="interest-list">
+        <li><strong>6+ years in deep learning &amp; computer vision</strong> — from video analytics and robotics sensor fusion (C++, ROS2, LiDAR/camera/radar) to large-scale multimodal retrieval and generative models.</li>
+        <li><strong>Education:</strong> B.Sc. in Mechatronics, Robotics and Automation, Moscow State Technological University STANKIN (2016–2020).</li>
+      </ul>
+    </section>
+
+    <hr class="divider" />
+
+    <section aria-label="Latest writing">
+      <h2 class="section-heading">
+        <span>Latest writing</span>
+        <a href="blog/">All posts</a>
+      </h2>
+
+      <ul class="post-list">
+        <li class="post-item">
+          <div class="post-meta">
+            <time datetime="2026-12-11">Dec 11, 2026</time>
+            <span class="post-tag">Diffusion</span>
+            <span class="post-tag">SANA &amp; FLUX.2</span>
+          </div>
+          <a class="post-title" href="blog/posts/cross-scale-diffusion-transfer/">
+            When Does Fine-Tuning Transfer Across Diffusion Model Scales?
+          </a>
+          <p class="post-excerpt">
+            Adding a small model's velocity edit to a frozen model up to 8× larger transfers grayscale style (up to 82.0%) and SANA Left/Right positioning (51.9%), yet fails on FLUX.2 counting due to posterior mismatch and oversteering.
+          </p>
+          <a class="post-preview-video" href="blog/posts/cross-scale-diffusion-transfer/" aria-label="Read article">
+            <video src="blog/posts/cross-scale-diffusion-transfer/assets/fig1_two_outcomes.mp4" autoplay loop muted playsinline></video>
+          </a>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>© 2026 Iaroslav Ivanov</span>
+    <span><a href="mailto:yroslavcr@gmail.com">Email</a> · <a href="https://github.com/YaroslavIv" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/iaroslav-ivanov-b66512258" target="_blank" rel="noopener">LinkedIn</a> · <a href="blog/">Blog</a></span>
+  </footer>
+</body>
+</html>
