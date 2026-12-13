@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quota Misallocation vs. Retrievability Ranking — Pre-Retrieval Routing Diagnosis</title>
+  <meta name="description" content="Diagnosing pre-retrieval routing with zero-decode probes and output confidence across ZeroSearch-7B, Qwen3-8B, and Mistral-7B-Instruct-v0.3." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="progress-bar" id="progressBar"></div>
+
+  <!-- Minimal editorial header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group" style="display:flex;align-items:center;gap:0.65rem;">
+        <a href="../../../" class="brand">Iaroslav Ivanov</a>
+        <span style="color:#cbd5e1;">/</span>
+        <a href="../../" style="font-size:0.85rem;color:#64748b;text-decoration:none;font-weight:500;">Blog</a>
+      </div>
+      <nav class="top-nav">
+        <a href="#overview">Overview</a>
+        <a href="#decomposition">Decomposition</a>
+        <a href="#results">Results</a>
+        <a href="#latency">Latency</a>
+        <a href="#limits">Limits</a>
+        <a href="#claims">Claim ledger</a>
+        <a href="assets/paper.pdf" class="nav-pdf" target="_blank" rel="noopener">PDF (v4)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================================================================
+         EDITORIAL HERO
+         ================================================================ -->
+    <article class="hero" id="overview">
+      <div class="col-prose">
+        <p class="doc-meta">Preprint v4 &mdash; December 13, 2026 &mdash; Pre-Retrieval Routing Diagnosis</p>
+        <h1 class="hero-title">Quota Misallocation vs. Retrievability Ranking: Diagnosing Pre-Retrieval Routing</h1>
+        <p class="hero-lead">
+          When a search-capable LLM can retrieve on only half of its queries, should it predict <em>whether it will be wrong</em> or <em>whether search will actually help</em>? Across three open-weight models and three QA benchmarks (4,500 test queries per model), a frozen zero-decode probe trained on counterfactual search gain beats an error probe and improves over output confidence on NQ/HotpotQA, yet reverses on TriviaQA &mdash; because every single dataset is a tug-of-war between two opposing forces.
+        </p>
+
+        <div class="main-lesson">
+          <strong>Main lesson:</strong> Pre-retrieval routing is not a single decision problem. Across all 9/9 model &times; benchmark pairs, a zero-decode gain probe loses accuracy on <strong>between-stratum quota allocation</strong> ($\Delta_{\text{alloc}} \le 0$, 6/9 CIs $&lt; 0$) by leaking searches into already-known questions, while gaining accuracy on <strong>within-stratum retrievability ranking</strong> ($\Delta_{\text{rank}} \ge 0$, 6/9 CIs $&gt; 0$) inside the questions the model does not know. Which force wins determines whether the probe beats or trails closed-book confidence.
+        </div>
+
+        <p class="doc-authors">
+          <span>Iaroslav Ivanov</span>
+          <span>&middot;</span>
+          <a href="assets/paper.pdf" target="_blank" rel="noopener">Read full paper (PDF, 21 pp.)</a>
+        </p>
+
+        <dl class="summary-strip">
+          <div>
+            <dt>Counterfactual target vs. error (<span class="mono">C2</span>)</dt>
+            <dd class="num-green">+1.95 / +2.83 pp</dd>
+            <dd class="sub-note">Ridge($g$) &minus; Ridge($\text{err}$) on pooled NQ+HP; Holm $p = 0.0012$ / $0.0008$ (Qwen3 / Mistral)</dd>
+          </div>
+          <div>
+            <dt>2&times;2 decomposition across 9 pairs</dt>
+            <dd class="num-blue">9/9 opposite signs</dd>
+            <dd class="sub-note">$\Delta_{\text{alloc}} \le 0$ (6/9 CIs $&lt;0$) vs. $\Delta_{\text{rank}} \ge 0$ (6/9 CIs $&gt;0$); $|I| \le 0.90$ pp</dd>
+          </div>
+          <div>
+            <dt>High-knowledge TriviaQA reversal</dt>
+            <dd class="num-red">&minus;1.15 to &minus;2.10 pp</dd>
+            <dd class="sub-note">Same probe wastes +11.3 to +18.7 pp extra quota share on known $3/3$ items</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- HERO ANIMATION 1: 1080p60 Two Opposing Forces -->
+      <figure class="col-wide figure-block">
+        <div class="video-frame">
+          <video autoplay loop muted playsinline preload="auto" aria-label="1080p60 scientific animation contrasting Natural Questions and TriviaQA routing outcomes under Qwen3-8B">
+            <source src="assets/fig1_two_forces.mp4" type="video/mp4" />
+          </video>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 1 &mdash; One probe, two opposite outcomes (Qwen3-8B, 50% search quota).</strong> The exact same zero-decode hidden-state ridge probe $\text{Ridge}(g)$ (18.8 ms prefill, 0 generated tokens) beats closed-book output entropy $H3^*$ by <strong>+3.73 pp</strong> on Natural Questions (85% unknown), yet trails by <strong>&minus;1.15 pp</strong> on TriviaQA (34% reliably known $3/3$). Diagnostic strata ($0/3$, $1\text{–}2/3$, $3/3$) are built from three independent gold-scored closed-book attempts strictly for retrospective diagnosis and are unavailable at inference time.
+        </figcaption>
+      </figure>
+    </article>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 1: PROBLEM & COUNTERFACTUAL TARGET
+         ================================================================ -->
+    <section class="content-section" id="problem">
+      <div class="col-prose">
+        <h2>1. If you can search only half the time, which questions should you pick?</h2>
+        <p>
+          Retrieval-augmented generation helps when a model lacks parametric knowledge, but querying a corpus on every question wastes latency and occasionally corrupts answers the model already knew. In a quick motivating check on <code>ZeroSearch-7B</code>, allowing up to 4 search steps improves over a single search by at most 0.50 pp on NQ, 0.90 pp on HotpotQA, and 0.65 pp on TriviaQA (a descriptive baseline check, not a causal claim about RL). Under our single-pass setup, the binding decision is therefore <strong>pre-retrieval routing</strong>: given a fixed search budget $b = 50\%$, which half of incoming questions should call the retriever?
+        </p>
+        <p>
+          Most adaptive-RAG methods &mdash; from closed-book entropy and margin probes (<em>TARG</em>) to hidden-state uncertainty classifiers (<em>Probing-RAG</em>, <em>Know-Before-You-Fetch</em>) &mdash; treat routing as <strong>error prediction</strong>: search whenever the model looks uncertain or likely to be wrong ($y_{\text{err}} = 1 - r_0 \in \{0,1\}$).
+        </p>
+        <p>
+          That objective ignores a basic fact about real retrievers: many questions the model misses are <em>still</em> missed after retrieval ($0 \to 0$, unrecoverable), whereas others flip from wrong to right ($0 \to 1$, salvageable) and some already-known answers even get corrupted by noisy passages ($1 \to 0$). What a fixed-budget router actually wants to rank is the <strong>counterfactual search gain</strong>:
+        </p>
+
+        <div class="equation-display">
+          $$g(x) \;=\; r_1(x) - r_0(x) \;\in\; \{-1,\; 0,\; +1\}$$
+        </div>
+
+        <p>
+          where $r_0(x) \in \{0,1\}$ is closed-book Exact Match (EM) and $r_1(x) \in \{0,1\}$ is EM after one top-5 retrieval pass (Wikipedia 2018, 21.0M passages, <code>E5-base-v2</code>). We extract the last-token hidden state from a single frozen prefill pass &mdash; <strong>zero generated tokens</strong>, taking just 12.5&ndash;18.8 ms &mdash; and fit two linear Ridge probes on identical representations, splits, and regularization grids: $\text{Ridge}(g)$ predicting counterfactual gain, and $\text{Ridge}(\text{err})$ predicting closed-book error.
+        </p>
+
+        <div class="callout-note">
+          <strong>Protocol discipline:</strong> We first discovered the mechanism on <code>ZeroSearch-7B</code> (<code>Qwen2.5-7B-Instruct</code>, tag-stripped entropy $H3$), then locked all hyperparameters, contrasts, and Holm multiplicity adjustments ($m=4$) before a single test opening on two independent open-weight backbones: <code>Qwen3-8B</code> (<code>enable_thinking=False</code>) and <code>Mistral-7B-Instruct-v0.3</code> (pre-specified fallback for gated <code>Llama-3.1-8B-Instruct</code>), evaluated under full-output entropy $H3^*$ (4,500 test queries per model: NQ 1,500, HotpotQA 1,000, TriviaQA 2,000).
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 2: 2x2 KITAGAWA-SHAPLEY DECOMPOSITION
+         ================================================================ -->
+    <section class="content-section" id="decomposition">
+      <div class="col-prose">
+        <h2>2. Why the same probe wins on NQ and loses on TriviaQA</h2>
+        <p>
+          At first glance, the results look contradictory. On Natural Questions, $\text{Ridge}(g)$ beats closed-book output entropy by <strong>+1.80 pp</strong> (ZeroSearch), <strong>+3.73 pp</strong> (Qwen3), and <strong>+3.00 pp</strong> (Mistral). Yet on TriviaQA, the exact same probe trained on the exact same NQ+HotpotQA training pool <em>loses</em> to output entropy on all three models (<strong>&minus;2.10</strong>, <strong>&minus;1.15</strong>, and <strong>&minus;1.20 pp</strong>).
+        </p>
+        <p>
+          To find out why without hand-waving, we partition each test set post hoc using three independent closed-book attempts into three diagnostic reliability strata: <strong>$0/3$</strong> (consistently unknown), <strong>$1\text{–}2/3$</strong> (borderline), and <strong>$3/3$</strong> (reliably known, where direct EM is 98.2%&ndash;98.5% on replication models). Any router at budget $K = \lfloor 0.5N \rfloor$ is completely specified by two ingredients: its vector of <strong>stratum quotas</strong> $q = (q_{0/3}, q_{1\text{–}2/3}, q_{3/3})$ and its <strong>within-stratum ranking</strong> $r$.
+        </p>
+        <p>
+          Evaluating all four combinations in the $2 \times 2$ counterfactual grid $E(q, r)$ yields an exact Kitagawa&ndash;Shapley decomposition with zero approximation error (up to the tiny independent-vs-reuse residual):
+        </p>
+
+        <div class="equation-display">
+          $$\Delta_{\text{alloc}} = \tfrac{1}{2}\big[E(q_R, r_H) - E(q_H, r_H) + E(q_R, r_R) - E(q_H, r_R)\big]$$
+          $$\Delta_{\text{rank}} = \tfrac{1}{2}\big[E(q_H, r_R) - E(q_H, r_H) + E(q_R, r_R) - E(q_R, r_H)\big]$$
+        </div>
+      </div>
+
+      <!-- ANIMATION 2: 1080p60 2x2 Decomposition Story -->
+      <figure class="col-wide figure-block">
+        <div class="video-frame">
+          <video autoplay loop muted playsinline preload="auto" aria-label="1080p60 step-by-step walkthrough of the exact 2x2 Kitagawa-Shapley decomposition on Qwen3-8B TriviaQA and all 9 model-benchmark pairs">
+            <source src="assets/fig2_decomposition_story.mp4" type="video/mp4" />
+          </video>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 2 &mdash; Inside the exact 2&times;2 Kitagawa&ndash;Shapley decomposition.</strong> Step 1 partitions TriviaQA into diagnostic reliability strata ($0/3$, $1\text{–}2/3$, $3/3$). Step 2 swaps <em>only</em> the stratum quotas from $H3^*$ to $\text{Ridge}(g)$: +128 extra searches spill into known $3/3$ questions ($98 \to 226$), dropping EM by $\Delta_{\text{alloc}} = -3.25$ pp. Step 3 swaps <em>only</em> the within-stratum ranking: inside $0/3$, $\text{Ridge}(g)$ lifts salvageable questions upward, recovering $\Delta_{\text{rank}} = +2.00$ pp. Step 4 reveals the universal sign pattern across all <strong>9/9</strong> model &times; benchmark pairs: $\Delta_{\text{alloc}} \le 0$ and $\Delta_{\text{rank}} \ge 0$ everywhere (6/9 CIs exclude zero for each component).
+        </figcaption>
+      </figure>
+
+      <!-- INTERACTIVE 1: 2x2 Kitagawa-Shapley Explorer + Analytical Tug-of-War -->
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Interactive 2&times;2 Decomposition Explorer</h3>
+            <p class="panel-sub">Inspect all 9 measured model &times; benchmark counterfactual grids from Table 2 &amp; Table B.3, or switch to the analytical tug-of-war to see how known-item share flips the net outcome.</p>
+          </div>
+          <div class="tab-bar" role="tablist" id="decompModeTabs">
+            <button class="tab-btn active" data-mode="empirical">9 Measured Pairs</button>
+            <button class="tab-btn" data-mode="tug">Analytical Tug-of-War</button>
+          </div>
+        </div>
+
+        <div id="decompPresetWrap" class="preset-row" aria-label="Select model and dataset pair"></div>
+
+        <div class="split-panel">
+          <div class="canvas-wrap decomp-h">
+            <canvas id="decompCanvas"></canvas>
+          </div>
+
+          <div class="control-col" id="decompRightCol">
+            <!-- Dynamically updated for empirical vs analytical mode -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 3: EMPIRICAL RESULTS, CONTROLS & SENSITIVITY
+         ================================================================ -->
+    <section class="content-section" id="results">
+      <div class="col-prose">
+        <h2>3. Empirical results across models, controls, and sensitivity checks</h2>
+        <p>
+          Does the advantage of $\text{Ridge}(g)$ survive strict pre-registration, hyperparameter matching, surface-feature controls, and post-hoc sensitivity checks? Four takeaways stand out across our two pre-specified replications (<code>Qwen3-8B</code> and <code>Mistral-7B-Instruct-v0.3</code>) alongside the <code>ZeroSearch-7B</code> discovery set:
+        </p>
+        <ul class="editorial-list">
+          <li><strong>Counterfactual target beats error prediction (<span class="mono">C2</span>):</strong> On the pooled NQ+HotpotQA primary benchmark, $\text{Ridge}(g)$ outperforms $\text{Ridge}(\text{err})$ by <strong>+1.95 pp</strong> on Qwen3 ($p_{\text{Holm}} = 0.0012$) and <strong>+2.83 pp</strong> on Mistral ($p_{\text{Holm}} = 0.0008$). When layer and regularization are held strictly identical (matched-config <code>cfg_g</code> / <code>cfg_err</code>), the target gain stays positive in <strong>6/6</strong> model &times; config checks (+1.73 to +2.45 pp).</li>
+          <li><strong>Pooled gain over output confidence (<span class="mono">C1</span>) is Full on Mistral, Partial on Qwen3:</strong> $\text{Ridge}(g) - H3^*_{\text{reuse}}$ reaches <strong>+2.30 pp</strong> on Mistral ($p_{\text{Holm}} = 0.0008$, Full replication) and <strong>+1.27 pp</strong> on Qwen3 (95% CI $[+0.17, +2.43]$, $p_{\text{Holm}} = 0.0504$, Partial &mdash; driven by a strong +3.73 pp win on NQ offset by &minus;1.20 pp on HotpotQA).</li>
+          <li><strong>The gain is not a surface-text shortcut:</strong> Against a 48-feature text-surface ridge probe ($\text{Surf-Ridge}(g)$: wh-word indicators, question length, token/digit/capitalization counts), hidden-state $\text{Ridge}(g)$ is positive in <strong>9/9</strong> pairs (7/9 CIs $&gt;0$; +1.40 to +5.65 pp). Removing all <em>when</em>-questions from NQ ($n=1{,}213$) preserves the win on both replications (+3.88 / +2.39 pp), and within-stratum $0/3$ type&times;length cells remain positive on all 3/3 models (+2.23 / +4.46 / +2.99 pp).</li>
+          <li><strong>Sensitive neither to closing tokens nor to reuse:</strong> Stripping closing tokens from replication entropy ($H3_{\text{noclose}}$) actually <em>strengthens</em> $\text{C1}$ to +1.50 pp ($p=0.0082$) on Qwen3 and +2.48 pp ($p=0.0002$) on Mistral. Across 18 model &times; dataset &times; router checks, <strong>0/18</strong> reuse residuals differ from zero, and 25% / 75% quotas mirror the 50% pattern.</li>
+        </ul>
+      </div>
+
+      <!-- INTERACTIVE 2: 4-Tab Empirical Results Explorer -->
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Interactive Results Explorer</h3>
+            <p class="panel-sub">All numbers verbatim from Tables 1, 3, B.6, and B.7 of the v4 preprint (paired bootstrap 95% CIs).</p>
+          </div>
+          <div class="tab-bar" role="tablist" id="resultsTabs">
+            <button class="tab-btn active" data-tab="primary">Primary (C1&ndash;C4)</button>
+            <button class="tab-btn" data-tab="controls">Controls</button>
+            <button class="tab-btn" data-tab="em50">Full EM at 50%</button>
+            <button class="tab-btn" data-tab="sensitivity">Sensitivity Checks</button>
+          </div>
+        </div>
+        <div id="resultsMount"></div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 4: MEASURED VS SIMULATED EQUAL LATENCY
+         ================================================================ -->
+    <section class="content-section" id="latency">
+      <div class="col-prose">
+        <h2>4. When speed matters: measured vs. simulated equal latency</h2>
+        <p>
+          So far we compared routers at an equal <strong>50% search count</strong>. In production, however, output-confidence routers ($H3^*$, <em>TARG</em>) must generate a full closed-book answer <em>before</em> deciding whether to search, whereas $\text{Ridge}(g)$ decides right after prefill (12.5&ndash;18.8 ms) with zero decoding.
+        </p>
+        <p>
+          Because $\text{Ridge}(g)$ avoids paying closed-book generation latency on the queries it sends to the retriever, it can afford a <strong>higher search rate</strong> at the exact same mean wall-clock budget as $H3^*_{\text{reuse}}$. How much extra headroom does that buy? It depends sharply on how fast the retriever is:
+        </p>
+        <ul class="editorial-list">
+          <li><strong>Measured slow dense E5 retrieval (867 ms):</strong> Retrieval dominates total latency, so saving one closed-book decode buys only modest extra search quota. Equal-latency differences stay close to equal-count differences (e.g., Qwen3 NQ +4.24 pp, HP &minus;1.03 pp, TQ &minus;1.02 pp; Mistral NQ +3.00 pp, HP +1.88 pp, TQ &minus;1.38 pp).</li>
+          <li><strong>Simulated fast retrieval (50 / 25 / 10 ms):</strong> When retrieval latency shrinks toward typical ANN / cached search speeds, skipping the initial decode buys dramatic extra search budget &mdash; pushing Qwen3 TriviaQA from &minus;1.02 pp to <strong>+3.10 pp</strong> at 10 ms. Yet on <strong>Mistral TriviaQA</strong>, the opposite happens: because Mistral's direct TriviaQA answers are concise and its retrieved answers are longer and weaker relative to direct EM (52.10% Always vs. 48.65% Never), extra search budget widens the gap to <strong>&minus;2.35 pp</strong> at 25 ms!</li>
+        </ul>
+
+        <div class="callout-note">
+          <strong>Strict scope boundary:</strong> Only the <strong>867 ms</strong> column is directly measured wall-clock latency; the <strong>50, 25, and 10 ms</strong> columns are a simulated latency model holding measured per-query token counts fixed. Where the equal-latency budget would exceed 100% search coverage (out-of-domain), the paper reports <strong><code>n/a</code></strong> rather than extrapolating.
+        </div>
+      </div>
+
+      <!-- INTERACTIVE 3: Equal-Latency Explorer -->
+      <div class="col-wide interactive-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Interactive Equal-Latency Explorer</h3>
+            <p class="panel-sub">Compare measured (867 ms, filled) vs. simulated (50 / 25 / 10 ms, hollow) $\text{Ridge}(g) - H3/H3^*_{\text{reuse}}$ deltas from Figure 2 &amp; Table B.1.</p>
+          </div>
+          <div class="tab-bar" role="tablist" id="latencyModelTabs">
+            <button class="tab-btn active" data-model="Qwen3-8B">Qwen3-8B</button>
+            <button class="tab-btn" data-model="Mistral-7B-Instruct-v0.3">Mistral-7B-v0.3</button>
+            <button class="tab-btn" data-model="ZeroSearch-7B">ZeroSearch-7B</button>
+          </div>
+        </div>
+
+        <div class="split-panel">
+          <div class="canvas-wrap latency-h">
+            <canvas id="latencyCanvas"></canvas>
+          </div>
+
+          <div class="control-col">
+            <div class="readout-box">
+              <div class="readout-label">Selected retriever latency</div>
+              <div class="readout-big mono" id="latReadoutTitle">867 ms (Measured E5)</div>
+              <div class="readout-status muted" id="latReadoutSub">Directly measured dense E5 wall-clock regime</div>
+            </div>
+
+            <div class="preset-row" id="latencyStepBtns" style="margin-bottom:0;">
+              <button class="preset-btn active" data-ms="867">867 ms · Measured</button>
+              <button class="preset-btn" data-ms="50">50 ms · Sim</button>
+              <button class="preset-btn" data-ms="25">25 ms · Sim</button>
+              <button class="preset-btn" data-ms="10">10 ms · Sim</button>
+            </div>
+
+            <div class="kv-list" id="latencyKvList"></div>
+
+            <div class="audit-note" id="latencyNote"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 5: STRUCTURAL LIMITS
+         ================================================================ -->
+    <section class="content-section" id="limits">
+      <div class="col-prose">
+        <h2>5. What does <em>not</em> work: four structural limits</h2>
+        <p>
+          A diagnostic paper is only as credible as its negative findings. Four follow-up experiments &mdash; reported transparently in Sections 5.5 and 6 of the paper &mdash; show where linear prefill probing hits hard walls and why we do <em>not</em> propose a new deployable routing algorithm here:
+        </p>
+      </div>
+
+      <div class="col-wide">
+        <div class="limits-grid">
+          <div class="data-col">
+            <div class="data-head">
+              <span class="data-title">1. Transitions: missed rescues outweigh harms</span>
+              <span class="data-tag">ZeroSearch · Qwen3 · Mistral</span>
+            </div>
+            <p style="font-size:0.88rem;margin-bottom:0.65rem;">
+              On TriviaQA under independent decoding, <strong>34 of 39</strong> answers lost by the ZeroSearch probe relative to confidence are missed opportunities to rescue errors (only 5 are additional harms). Among questions selected by only one policy, retrieval preserves an already-correct answer far more often for the probe: <strong>200 vs. 96</strong> (ZeroSearch), <strong>165 vs. 60</strong> (Qwen3), and <strong>217 vs. 140</strong> (Mistral).
+            </p>
+            <div class="meta-foot">
+              <span>Lesson: the core failure mode is wasting quota on known items, not massive retrieval harm.</span>
+            </div>
+          </div>
+
+          <div class="data-col">
+            <div class="data-head">
+              <span class="data-title">2. In-domain TriviaQA training does not fix leakage</span>
+              <span class="data-tag">ZeroSearch-7B only · 20 seeds</span>
+            </div>
+            <p style="font-size:0.88rem;margin-bottom:0.65rem;">
+              Across 20 cross-fitted TriviaQA seeds (tested on <code>ZeroSearch-7B</code> only), a TriviaQA-only probe beats $H3_{\text{indep}}$ in <strong>20/20</strong> seeds on NQ (+1.63 pp) and HP (+0.90 pp), yet <strong>0/20</strong> on TriviaQA (<strong>&minus;1.27 pp</strong>; balanced NQ+HP+TQ: 0/20, &minus;1.77 pp; single all-data fit: &minus;1.20 [&minus;2.60, +0.10]).
+            </p>
+            <div class="meta-foot">
+              <span>Scope: ZeroSearch-7B only; confirms structural prefill limitation beyond domain shift.</span>
+            </div>
+          </div>
+
+          <div class="data-col">
+            <div class="data-head">
+              <span class="data-title">3. Linear stacking (<span class="mono">P1</span>) adds no consistent gain</span>
+              <span class="data-tag">No deployable hybrid claimed</span>
+            </div>
+            <p style="font-size:0.88rem;margin-bottom:0.65rem;">
+              Stacking linear prefill features with additional diagnostic features ($P1$) yields at most <strong>&le;0.35 pp</strong> on replications ($P1 - \text{Ridge}(g) = +0.20/-0.60$ pp on ZeroSearch NQ/HP, CIs crossing zero; $-1.30 [-2.60, -0.05]$ vs. $H3$ on TriviaQA). Combining prefill probes with output confidence remains an open zero-decode design problem.
+            </p>
+            <div class="meta-foot">
+              <span>Open problem: zero-decode known-item calibration without gold strata.</span>
+            </div>
+          </div>
+
+          <div class="data-col">
+            <div class="data-head">
+              <span class="data-title">4. Retriever shift (E5 &rarr; BM25) &amp; single-corpus scope</span>
+              <span class="data-tag">ZeroSearch-7B only · Table B.4(a)</span>
+            </div>
+            <p style="font-size:0.88rem;margin-bottom:0.65rem;">
+              Applying the E5-trained <code>ZeroSearch-7B</code> probe unchanged to sparse <code>BM25</code> shrinks gains as top-3 answer coverage drops (<strong>+2.07 &rarr; +1.00 pp</strong> on NQ; <strong>+2.00 &rarr; +0.90 pp</strong> on HP; CIs crossing zero). Retraining on 5,000 BM25 labels shows no compelling gain over the E5 probe (NQ +0.07 [&minus;0.87, +0.87], HP &minus;0.30 [&minus;1.40, +0.90]).
+            </p>
+            <div class="meta-foot">
+              <span>Scope: static Wikipedia 2018 + EM QA; BM25 not re-run on Qwen3/Mistral.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 6: REPRODUCIBILITY & CLAIM LEDGER
+         ================================================================ -->
+    <section class="content-section" id="claims">
+      <div class="col-prose">
+        <h2>6. Claim ledger &amp; compute footprint</h2>
+        <p>
+          Every scientific claim in the paper is bound to an explicit evidence class, sample size, and scope qualifier. Filter the ledger below to separate pre-specified replications from post-hoc diagnostics and explicit negative/bounded findings.
+        </p>
+      </div>
+
+      <div class="col-wide interactive-panel" style="margin-top:1.5rem;">
+        <div class="panel-head">
+          <div>
+            <h3>Paper Claim Ledger (<span class="mono">v4/author.pdf</span>)</h3>
+            <p class="panel-sub">Total compute: 21.89 H200-h primary (1.72 h union wall time across 353 unique runs) + 0.0631 H200-h post-hoc probe sensitivity.</p>
+          </div>
+          <div class="tab-bar" role="tablist" id="ledgerFilters">
+            <button class="tab-btn active" data-filter="all">All (8)</button>
+            <button class="tab-btn" data-filter="supported">Supported</button>
+            <button class="tab-btn" data-filter="partial">Mixed / partial</button>
+            <button class="tab-btn" data-filter="diagnostic">Diagnostic / bounded</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th style="width:24%;">Claim</th>
+                <th style="width:16%;">Status</th>
+                <th style="width:34%;">Primary Evidence</th>
+                <th style="width:26%;">Scope &amp; Boundary</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="col-wide" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <strong>Iaroslav Ivanov</strong> &middot;
+        <a href="assets/paper.pdf" target="_blank" rel="noopener">Download full paper (PDF, v4)</a> &middot;
+        <a href="../../">All blog posts</a> &middot;
+        <a href="../../../">About</a>
+      </div>
+      <div class="muted">
+        All numbers verified against <span class="mono">v4/author.pdf</span> &amp; <span class="mono">paper/data/*.csv</span>.
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
