@@ -204,10 +204,10 @@ a:hover {
 
 .work-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
   flex-wrap: wrap;
 }
 
@@ -218,15 +218,23 @@ a:hover {
 }
 
 .work-mech-tag {
+  margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.71rem;
+  line-height: 1.4;
   color: var(--ink-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: 0.1rem 0.52rem;
   white-space: nowrap;
-  transition: color 0.2s ease;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .work-item.is-active .work-mech-tag {
   color: var(--accent);
+  background: var(--accent-soft);
+  border-color: #a7f3d0;
 }
 
 .work-body {
