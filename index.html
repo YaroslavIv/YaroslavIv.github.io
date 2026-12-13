@@ -184,6 +184,7 @@
       if (!h) return;
       if (h.type === 'raf') cancelAnimationFrame(h.id);
       if (h.type === 'timeout') clearTimeout(h.id);
+      if (h.type === 'timeouts') h.ids.forEach(clearTimeout);
       activeHandles.delete(mode);
     }
 
@@ -248,18 +249,33 @@
       else if (mode === 'rag') {
         const spans = ['quota misallocation', 'retrievability ranking', 'zero-decode hidden-state probes', 'counterfactual gain targets'];
         let html = esc(raw);
-        spans.forEach(s => {
+        spans.forEach((s, i) => {
           const safe = esc(s);
-          html = html.replace(safe, `<span class="rag-hit">${safe}</span>`);
+          html = html.replace(safe, `<span class="rag-hit" data-rag="${i}">${safe}</span>`);
         });
         p.innerHTML = html;
-        if (tag) tag.textContent = 'prefill probe · 4 spans routed';
-        const id = setTimeout(() => {
-          p.querySelectorAll('.rag-hit').forEach(el => el.classList.add('settled'));
+        const hits = Array.from(p.querySelectorAll('.rag-hit'));
+        const ids = [];
+        if (tag) tag.textContent = 'prefill probe · scanning…';
+
+        // Sequentially illuminate each retrieved span in crisp emerald green
+        hits.forEach((el, idx) => {
+          ids.push(setTimeout(() => {
+            el.classList.add('lit');
+            if (tag) tag.textContent = `prefill probe · ${idx + 1}/${hits.length} spans routed`;
+          }, 120 + idx * 190));
+        });
+
+        // Hold visibly, then gently fade back to clean prose
+        ids.push(setTimeout(() => {
+          hits.forEach(el => { el.classList.remove('lit'); el.classList.add('settled'); });
+        }, 1900));
+        ids.push(setTimeout(() => {
+          hits.forEach(el => { el.classList.remove('settled'); el.classList.add('clear'); });
           if (tag) tag.textContent = 'prefill probe · 0 decoded tokens';
           activeHandles.delete(mode);
-        }, 1250);
-        activeHandles.set(mode, { type: 'timeout', id });
+        }, 2900));
+        activeHandles.set(mode, { type: 'timeouts', ids });
       }
 
       else if (mode === 'diffusion') {
