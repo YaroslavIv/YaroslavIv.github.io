@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Iaroslav Ivanov — Deep Learning Engineer &amp; Researcher</title>
-  <meta name="description" content="Personal website and research blog of Iaroslav Ivanov: multimodal embeddings, RL post-training, diffusion models, and inference optimization." />
+  <meta name="description" content="Personal website and research blog of Iaroslav Ivanov: multimodal embeddings, adaptive RAG routing, RL post-training, diffusion models, and inference optimization." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -26,7 +26,7 @@
       <h1 class="intro-title">Iaroslav Ivanov</h1>
       <p class="intro-role">Senior Deep Learning Engineer · Belgrade, Serbia</p>
       <p class="intro-bio">
-        I am a deep learning engineer and researcher with 6+ years of experience building production computer vision and multimodal retrieval systems. My work centers on VLM-based embedding models — fine-tuning, distillation, multi-node training, and RL post-training (GRPO, PPO, DPO) — alongside large-scale data curation, diffusion models, and self-improving LLM agents.
+        I am a deep learning engineer and researcher with 6+ years of experience building production computer vision and multimodal retrieval systems. My work centers on VLM-based embedding models — fine-tuning, distillation, multi-node training, and RL post-training (GRPO, PPO, DPO) — alongside adaptive RAG routing, diffusion models, and self-improving LLM agents.
       </p>
       <p class="intro-bio">
         On the systems side, I enjoy taking models all the way to low-latency production with TensorRT, Triton, quantization, and custom CUDA kernels. Here I share research notes, controlled empirical studies, and visual explanations.
@@ -41,13 +41,61 @@
 
     <hr class="divider" />
 
-    <section aria-label="Focus areas">
-      <h2 class="section-heading">What I work on</h2>
-      <ul class="interest-list">
-        <li><strong>Multimodal retrieval &amp; VLMs:</strong> fine-tuning and distilling VLM embedding models (2B → 0.8B at 1.5× throughput), dense/hybrid ANN search (FAISS, HNSW) with int8 &amp; dimensionality compression, and Retrieval-GRPO post-training.</li>
-        <li><strong>Diffusion &amp; cross-scale transfer:</strong> studying when small-model fine-tuning transfers across diffusion scales (SANA, FLUX.2) and using diffusion models to synthesize rare and long-tail data.</li>
-        <li><strong>Data pipelines &amp; LLM agents:</strong> VLM-as-a-judge dataset cleaning at multi-million scale and self-improving knowledge/Q&amp;A agents.</li>
-        <li><strong>Training &amp; inference systems:</strong> PyTorch, FSDP, multi-node training (up to 16× H200), TensorRT, OpenVINO, Triton, quantization, C++, and CUDA.</li>
+    <section aria-label="Focus areas" id="work">
+      <h2 class="section-heading">
+        <span>What I work on</span>
+        <button class="replay-btn" id="replayWorkBtn" type="button" title="Replay domain text animations">replay</button>
+      </h2>
+      <ul class="work-stack" id="workList">
+        <li class="work-item" data-mode="embed">
+          <div class="work-head">
+            <span class="work-title">Multimodal embeddings &amp; distillation</span>
+            <span class="work-mech-tag">project · 2B → 0.8B int8</span>
+          </div>
+          <p class="work-body" data-raw="Fine-tuning and distilling VLM embedding models (2B → 0.8B at 1.5× throughput), dense and hybrid ANN search (FAISS, HNSW) with int8 and Matryoshka dimensionality compression, and Retrieval-GRPO post-training.">
+            Fine-tuning and distilling VLM embedding models (2B → 0.8B at 1.5× throughput), dense and hybrid ANN search (FAISS, HNSW) with int8 and Matryoshka dimensionality compression, and Retrieval-GRPO post-training.
+          </p>
+        </li>
+
+        <li class="work-item" data-mode="rag">
+          <div class="work-head">
+            <span class="work-title">Adaptive RAG &amp; pre-retrieval routing</span>
+            <span class="work-mech-tag">prefill probe · 0 decoded tokens</span>
+          </div>
+          <p class="work-body" data-raw="Diagnosing when search actually helps a frozen LLM before generating a single token — separating quota misallocation from within-stratum retrievability ranking using zero-decode hidden-state probes and counterfactual gain targets.">
+            Diagnosing when search actually helps a frozen LLM before generating a single token — separating quota misallocation from within-stratum retrievability ranking using zero-decode hidden-state probes and counterfactual gain targets.
+          </p>
+        </li>
+
+        <li class="work-item" data-mode="diffusion">
+          <div class="work-head">
+            <span class="work-title">Diffusion &amp; cross-scale transfer</span>
+            <span class="work-mech-tag">denoise · t = 1.00</span>
+          </div>
+          <p class="work-body" data-raw="Studying when small-model velocity fine-tuning transfers across diffusion scales up to 8× larger (SANA, FLUX.2), characterizing posterior mismatch and oversteering, and synthesizing rare long-tail training data.">
+            Studying when small-model velocity fine-tuning transfers across diffusion scales up to 8× larger (SANA, FLUX.2), characterizing posterior mismatch and oversteering, and synthesizing rare long-tail training data.
+          </p>
+        </li>
+
+        <li class="work-item" data-mode="llm">
+          <div class="work-head">
+            <span class="work-title">LLM agents &amp; data curation</span>
+            <span class="work-mech-tag">autoregressive · token-by-token</span>
+          </div>
+          <p class="work-body" data-raw="Building VLM-as-a-judge dataset cleaning pipelines at multi-million scale and self-improving knowledge and Q&A agents with verifiable evaluation loops.">
+            Building VLM-as-a-judge dataset cleaning pipelines at multi-million scale and self-improving knowledge and Q&amp;A agents with verifiable evaluation loops.
+          </p>
+        </li>
+
+        <li class="work-item" data-mode="systems">
+          <div class="work-head">
+            <span class="work-title">Training &amp; inference systems</span>
+            <span class="work-mech-tag">parallel tiles · FSDP / CUDA</span>
+          </div>
+          <p class="work-body" data-raw="Multi-node FSDP training up to 16× H200 GPUs and low-latency deployment with PyTorch, TensorRT, OpenVINO, Triton, int8/fp8 quantization, C++, and custom CUDA kernels.">
+            Multi-node FSDP training up to 16× H200 GPUs and low-latency deployment with PyTorch, TensorRT, OpenVINO, Triton, int8/fp8 quantization, C++, and custom CUDA kernels.
+          </p>
+        </li>
       </ul>
     </section>
 
@@ -111,5 +159,218 @@
     <span>© 2026 Iaroslav Ivanov</span>
     <span><a href="mailto:yroslavcr@gmail.com">Email</a> · <a href="https://github.com/YaroslavIv" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/iaroslav-ivanov-b66512258" target="_blank" rel="noopener">LinkedIn</a> · <a href="blog/">Blog</a></span>
   </footer>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const workItems = Array.from(document.querySelectorAll('#workList .work-item'));
+    if (!workItems.length) return;
+
+    function mulberry32(seed) {
+      return function() {
+        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function esc(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    const activeHandles = new Map();
+    function cancelAnim(mode) {
+      const h = activeHandles.get(mode);
+      if (!h) return;
+      if (h.type === 'raf') cancelAnimationFrame(h.id);
+      if (h.type === 'timeout') clearTimeout(h.id);
+      activeHandles.delete(mode);
+    }
+
+    function playMechanism(li) {
+      const mode = li.dataset.mode;
+      const p = li.querySelector('.work-body');
+      const tag = li.querySelector('.work-mech-tag');
+      const raw = p.dataset.raw;
+
+      workItems.forEach(item => item.classList.toggle('is-active', item === li));
+      cancelAnim(mode);
+      p.style.filter = '';
+
+      if (reducedMotion) {
+        p.textContent = raw;
+        return;
+      }
+
+      const t0 = performance.now();
+
+      if (mode === 'embed') {
+        // Key concepts appear first as dense float vectors -> quantize to int8 -> project cleanly into words
+        const targets = [
+          { text: 'VLM embedding models', fp: '[0.84, −0.21, 0.53]', q: '[+107, −27]' },
+          { text: 'FAISS, HNSW',          fp: '[0.62, 0.78, −0.14]', q: '[+79, +100]' },
+          { text: 'Matryoshka',           fp: '[−0.39, 0.91, 0.18]', q: '[−50, +116]' },
+          { text: 'Retrieval-GRPO',       fp: '[0.74, 0.31, −0.65]', q: '[+95, +40]' },
+        ];
+        const dur = 1150;
+        const step = now => {
+          const prog = Math.min(1, (now - t0) / dur);
+          if (prog >= 1) {
+            p.textContent = raw;
+            if (tag) tag.textContent = 'project · 2B → 0.8B int8';
+            activeHandles.delete(mode);
+            return;
+          }
+          let html = esc(raw);
+          targets.forEach((item, idx) => {
+            const revealAt = 0.56 + idx * 0.11;
+            const quantAt = 0.28 + idx * 0.06;
+            const safeTxt = esc(item.text);
+            if (prog < quantAt) {
+              html = html.replace(safeTxt, `<span class="embed-vec-tok">${item.fp}</span>`);
+            } else if (prog < revealAt) {
+              html = html.replace(safeTxt, `<span class="embed-vec-tok">${item.q}</span>`);
+            } else {
+              html = html.replace(safeTxt, `<span class="embed-vec-settled">${safeTxt}</span>`);
+            }
+          });
+          p.innerHTML = html;
+          if (tag) {
+            tag.textContent = prog < 0.35
+              ? 'embed · fp16 2048d'
+              : (prog < 0.72 ? 'quantize · int8 256d' : 'project · 2B → 0.8B int8');
+          }
+          activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+        };
+        activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+      }
+
+      else if (mode === 'rag') {
+        const spans = ['quota misallocation', 'retrievability ranking', 'zero-decode hidden-state probes', 'counterfactual gain targets'];
+        let html = esc(raw);
+        spans.forEach(s => {
+          const safe = esc(s);
+          html = html.replace(safe, `<span class="rag-hit">${safe}</span>`);
+        });
+        p.innerHTML = html;
+        if (tag) tag.textContent = 'prefill probe · 4 spans routed';
+        const id = setTimeout(() => {
+          p.querySelectorAll('.rag-hit').forEach(el => el.classList.add('settled'));
+          if (tag) tag.textContent = 'prefill probe · 0 decoded tokens';
+          activeHandles.delete(mode);
+        }, 1250);
+        activeHandles.set(mode, { type: 'timeout', id });
+      }
+
+      else if (mode === 'diffusion') {
+        const glyphs = '·.:;░▒∘∙';
+        const rng = mulberry32(raw.length * 13);
+        const reveal = Array.from(raw, ch => (ch === ' ' ? 0 : 0.12 + rng() * 0.82));
+        const dur = 1020;
+        const step = now => {
+          const prog = Math.min(1, (now - t0) / dur);
+          if (prog >= 1) {
+            p.style.filter = '';
+            p.textContent = raw;
+            if (tag) tag.textContent = 'denoise · t = 1.00';
+            activeHandles.delete(mode);
+            return;
+          }
+          const blurPx = (1 - prog) * 1.35;
+          p.style.filter = blurPx > 0.08 ? `blur(${blurPx.toFixed(2)}px)` : '';
+          let html = '';
+          for (let i = 0; i < raw.length; i++) {
+            const ch = raw[i];
+            if (ch === ' ' || prog >= reveal[i]) {
+              html += esc(ch);
+            } else {
+              const gIdx = Math.floor((now * 0.02 + i * 3.7) % glyphs.length);
+              html += `<span class="diff-char-noise">${glyphs[gIdx]}</span>`;
+            }
+          }
+          p.innerHTML = html;
+          if (tag) tag.textContent = `denoise · t = ${prog.toFixed(2)}`;
+          activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+        };
+        activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+      }
+
+      else if (mode === 'llm') {
+        const tokens = raw.match(/\S+\s*/g) || [raw];
+        const dur = 960;
+        const step = now => {
+          const prog = Math.min(1, (now - t0) / dur);
+          const count = Math.max(1, Math.floor(prog * tokens.length));
+          if (prog >= 1) {
+            p.textContent = raw;
+            if (tag) tag.textContent = 'autoregressive · token-by-token';
+            activeHandles.delete(mode);
+            return;
+          }
+          p.innerHTML = `${esc(tokens.slice(0, count).join(''))}<span class="gen-cursor"></span>`;
+          if (tag) tag.textContent = `decoding · tok ${count}/${tokens.length}`;
+          activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+        };
+        activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+      }
+
+      else if (mode === 'systems') {
+        const words = raw.split(' ');
+        const dur = 680;
+        p.innerHTML = words.map((w, i) => `<span class="sys-tile-word" data-w="${i % 4}" style="opacity:0.12;transform:translateY(3px);">${esc(w)}</span>`).join(' ');
+        const els = p.querySelectorAll('.sys-tile-word');
+        const step = now => {
+          const prog = Math.min(1, (now - t0) / dur);
+          const activeWarp = Math.floor(prog * 4.5);
+          els.forEach(el => {
+            const wIdx = parseInt(el.dataset.w, 10);
+            if (wIdx <= activeWarp) {
+              el.style.opacity = '1';
+              el.style.transform = 'translateY(0)';
+              el.style.background = (wIdx === activeWarp && prog < 0.92) ? '#ecfdf5' : 'transparent';
+            }
+          });
+          if (prog >= 1) {
+            p.textContent = raw;
+            activeHandles.delete(mode);
+            return;
+          }
+          activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+        };
+        activeHandles.set(mode, { type: 'raf', id: requestAnimationFrame(step) });
+      }
+    }
+
+    // Play once smoothly as each domain scrolls into view
+    const seen = new Set();
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const m = entry.target.dataset.mode;
+        if (!seen.has(m)) {
+          seen.add(m);
+          playMechanism(entry.target);
+        } else {
+          workItems.forEach(item => item.classList.toggle('is-active', item === entry.target));
+        }
+      });
+    }, { rootMargin: '-25% 0px -30% 0px', threshold: 0.15 });
+
+    workItems.forEach(li => {
+      obs.observe(li);
+      li.addEventListener('click', () => playMechanism(li));
+    });
+
+    const replayBtn = document.getElementById('replayWorkBtn');
+    if (replayBtn) {
+      replayBtn.addEventListener('click', () => {
+        workItems.forEach((li, idx) => setTimeout(() => playMechanism(li), idx * 140));
+      });
+    }
+  })();
+  </script>
 </body>
 </html>
