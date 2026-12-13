@@ -175,24 +175,6 @@ a:hover {
 }
 
 /* Interactive Work Domains (Generative Text-as-Mechanism) */
-.replay-btn {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: var(--ink-muted);
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  padding: 0.14rem 0.5rem;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.replay-btn:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
 .work-stack {
   list-style: none;
   margin: 0;

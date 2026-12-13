@@ -42,10 +42,7 @@
     <hr class="divider" />
 
     <section aria-label="Focus areas" id="work">
-      <h2 class="section-heading">
-        <span>What I work on</span>
-        <button class="replay-btn" id="replayWorkBtn" type="button" title="Replay domain text animations">replay</button>
-      </h2>
+      <h2 class="section-heading">What I work on</h2>
       <ul class="work-stack" id="workList">
         <li class="work-item" data-mode="embed">
           <div class="work-head">
@@ -363,13 +360,6 @@
       obs.observe(li);
       li.addEventListener('click', () => playMechanism(li));
     });
-
-    const replayBtn = document.getElementById('replayWorkBtn');
-    if (replayBtn) {
-      replayBtn.addEventListener('click', () => {
-        workItems.forEach((li, idx) => setTimeout(() => playMechanism(li), idx * 140));
-      });
-    }
   })();
   </script>
 </body>
