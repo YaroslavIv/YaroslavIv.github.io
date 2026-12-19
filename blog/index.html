@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../site.css" />
+  <link rel="stylesheet" href="../site.css?v=4" />
 </head>
 <body>
   <header class="site-header">
@@ -26,6 +26,24 @@
     <p class="intro-role">Research notes, interactive figures, and empirical deep dives.</p>
 
     <ul class="post-list">
+      <li class="post-item">
+        <div class="post-meta">
+          <time datetime="2026-12-19">Dec 19, 2026</time>
+          <span class="post-tag">Search Agents</span>
+          <span class="post-tag">RL / GRPO</span>
+          <span class="post-tag">Interactive</span>
+        </div>
+        <a class="post-title" href="posts/second-search-query-rl/">
+          What Does Reinforcement Learning Add to a Second Search Query?
+        </a>
+        <p class="post-excerpt">
+          Training paired visible and blind query writers against the same frozen reader separates passage access from RL learning. On 32,000 HotpotQA questions the visibility gap grows from 4.15 to 11.31 pp while exact-block matching grows by only 0.60 pp; on 2WikiMultiHopQA, Qwen3-8B beats a deeper first search by +10.38 pp (+7.47 pp pre-existing, +2.91 pp from RL; +3.13 pp at common visible input), while Qwen3.5-9B reverses on MuSiQue (&Delta;D = &minus;2.57 pp).
+        </p>
+        <a class="post-preview-video" href="posts/second-search-query-rl/" aria-label="Open article">
+          <canvas id="canvasPairedFlow" width="940" height="470" style="width:100%;height:auto;display:block;" role="img" aria-label="Animated preview of paired visible Writer A vs. blind Writer B feeding a shared frozen reader"></canvas>
+        </a>
+      </li>
+
       <li class="post-item">
         <div class="post-meta">
           <time datetime="2026-12-13">Dec 13, 2026</time>
@@ -68,5 +86,6 @@
     <span>© 2026 Iaroslav Ivanov</span>
     <span><a href="../">About</a></span>
   </footer>
+  <script defer src="posts/second-search-query-rl/app.js?v=2"></script>
 </body>
 </html>

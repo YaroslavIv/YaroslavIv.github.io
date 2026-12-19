@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What Does Reinforcement Learning Add to a Second Search Query? — Iaroslav Ivanov</title>
+  <meta name="description" content="Isolating what RL adds to a second search query by training paired visible and blind writers against a frozen reader across HotpotQA, 2WikiMultiHopQA, MuSiQue, and an exploratory live web check." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="progress-bar" id="progressBar"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <a href="../../../" class="brand">Iaroslav Ivanov</a>
+        <span class="brand-sep">/</span>
+        <a href="../../" class="brand-sub">Blog</a>
+      </div>
+      <nav class="top-nav" aria-label="Article sections">
+        <a href="#setup">Setup</a>
+        <a href="#hotpot">HotpotQA</a>
+        <a href="#diagnostics">Swap &amp; Entities</a>
+        <a href="#transfer">2Wiki &amp; MuSiQue</a>
+        <a href="#web">Live Web</a>
+        <a href="#limits">Takeaways</a>
+        <a href="assets/paper.pdf" class="nav-pdf" target="_blank" rel="noopener">PDF (12 pp.)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ================================================================
+         HERO
+         ================================================================ -->
+    <article class="hero" id="overview">
+      <div class="col-prose">
+        <p class="doc-meta">Preprint &mdash; December 19, 2026 &mdash; Search Agents &amp; Reinforcement Learning</p>
+        <h1 class="hero-title">What Does Reinforcement Learning Add to a Second Search Query?</h1>
+        <p class="hero-lead">
+          When an RL-trained search agent beats single-step retrieval, how much of that gain comes from <em>learning</em> to use the first search results, and how much was already there before training? We isolate the second query by training paired <strong>visible</strong> and <strong>blind</strong> query writers against the exact same frozen reader.
+        </p>
+
+        <div class="example-box">
+          <span class="example-label">Illustrative example</span>
+          <p>
+            Suppose a question asks for the original language of the novel behind a film. The first search finds a passage identifying the novel's title, but not its language. At step two, an agent has two natural options: keep reading further down the film's search results, or issue a new query for the novel by name. Even an <em>untrained</em> language model often picks the second option. Comparing a trained search agent only against a single search therefore credits RL for a skill the base model already had.
+          </p>
+        </div>
+
+        <div class="main-lesson">
+          <strong>Main lesson:</strong> On 2WikiMultiHopQA, a trained <code>Qwen3-8B</code> visible writer beats a deeper first search by <strong>+10.38 pp</strong> exact match &mdash; yet <strong>+7.47 pp</strong> of that margin already existed at initialization, while training adds <strong>+2.91 pp</strong> over its own start. Holding inference access fixed (showing passages to both trained writers), training with passage access adds <strong>+3.13 pp</strong>. Across models, however, the visibility gap can even <em>shrink</em> during training when the blind writer learns faster (as with <code>Qwen3.5-9B</code> on MuSiQue).
+        </div>
+
+        <p class="doc-authors">
+          <span>Iaroslav Ivanov</span>
+          <span>&middot;</span>
+          <a href="assets/paper.pdf" target="_blank" rel="noopener">Read full paper (PDF, 12 pp.)</a>
+        </p>
+
+        <dl class="summary-strip">
+          <div>
+            <dt>HotpotQA held-out (32k)</dt>
+            <dd class="num-sea">4.15 &rarr; 11.31 pp</dd>
+            <dd class="sub-note">Visibility gap $D_t = A_t - B_t$ grows by $\Delta D = +7.16$ pp $[6.71, 7.62]$, while exact-block matching $\Delta I$ grows by only $+0.60$ pp.</dd>
+          </div>
+          <div>
+            <dt>2Wiki vs. deeper 1st search</dt>
+            <dd class="num-navy">+10.38 pp</dd>
+            <dd class="sub-note"><code>Qwen3-8B</code> on 12,576 questions: $+7.47$ pp pre-existing at init $+ 2.91$ pp from RL; $+3.13$ pp at common visible inference input.</dd>
+          </div>
+          <div>
+            <dt>Qwen3.5-9B on MuSiQue</dt>
+            <dd class="num-rust">&Delta;D = &minus;2.57 pp</dd>
+            <dd class="sub-note">Both writers improve ($A$: $+1.68$, $B$: $+4.25$), so the gap shrinks despite $A$ still leading $B$ by $5.25$ pp.</dd>
+          </div>
+        </dl>
+      </div>
+    </article>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 1: CONTROLLED SETUP
+         ================================================================ -->
+    <section class="content-section" id="setup">
+      <div class="col-prose">
+        <h2>1. Isolating the second search query</h2>
+        <p>
+          Full RL search agents such as <em>Search-R1</em> learn four things at once: when to search, what to ask, how to read retrieved passages, and when to stop. To separate <strong>using retrieved evidence in a second query</strong> from everything else, we lock the first query, the two-step schedule, and the answer model.
+        </p>
+        <p>
+          Given a question $x$, the first query $q_1$ is fixed to the whitespace-collapsed question (capped at 48 Qwen tokens). Each question is assigned deterministically by hashed ID to either sparse <code>BM25</code> or dense <code>E5-base-v2</code> over the 5,233,329-passage 2017 HotpotQA Wikipedia corpus. The first retrieval returns ranks 1&ndash;3, denoted $H_1$.
+        </p>
+        <p>
+          Two query writers start from identical base weights and train separate LoRA adapters (rank 16, $\alpha=32$) with a group-relative RL objective (GRPO-style, 4 sampled queries per question, no KL term, 256 batches &times; 64 questions = 16,384 questions per seed across seeds 42, 43, and 44):
+        </p>
+        <ul>
+          <li><strong>Writer A (visible)</strong> sees the instruction, question $x$, first query $q_1$, and first-block passages $H_1$.</li>
+          <li><strong>Writer B (blind)</strong> sees the exact same instruction, $x$, and $q_1$, with a fixed missing-passage marker in place of $H_1$.</li>
+        </ul>
+        <p>
+          Each writer emits a single second query $q_2$ (up to 48 new tokens). We retrieve top-3 passages for $q_2$ on the same retriever and remove any passage ID already present in $H_1$ (without backfilling in the main run). Critically, the <strong>frozen reader always receives $x$, $H_1$, and the new deduplicated passages</strong> &mdash; even when Writer B was blind to $H_1$. The reader never sees $q_1$, $q_2$, or the retriever identity, and decodes greedily up to 64 tokens.
+        </p>
+        <p>
+          <strong>Exact-match (EM) reward and scoring:</strong> Predictions are normalized (Unicode NFKC, lowercase, strip ASCII punctuation and English articles, collapse whitespace) and scored 1 if a nonempty prediction matches any accepted reference answer or alias, else 0. Invalid queries receive 0 training reward and contribute an empty second block at evaluation. The writer never sees gold supporting passage labels or reference answers.
+        </p>
+      </div>
+
+      <!-- FIGURE 1: INTERACTIVE CANVAS — PAIRED VISIBLE (A) VS. BLIND (B) -->
+      <figure class="col-wide figure-block">
+        <div class="canvas-card">
+          <div class="canvas-head">
+            <p class="canvas-title">Interactive walkthrough &mdash; One frozen reader, two query writers (A vs. B)</p>
+            <div class="seg-bar" id="pairedModeTabs" role="tablist" aria-label="Focus branch">
+              <button class="seg-btn active" data-mode="both" type="button">Compare A vs. B</button>
+              <button class="seg-btn" data-mode="A" type="button">Focus Writer A</button>
+              <button class="seg-btn" data-mode="B" type="button">Focus Writer B</button>
+            </div>
+          </div>
+
+          <canvas id="canvasPairedFlow" class="canvas-stage" width="940" height="470" role="img" aria-label="Interactive animated diagram of the paired controlled second-search setup: Writer A sees the first block H1 and extracts the bridge entity for q2, Writer B sees a missing-passage marker and paraphrases q1, deduplication removes passages already in H1, and the same frozen reader always receives H1 plus surviving new passages."></canvas>
+
+          <div class="canvas-foot">
+            <div class="stage-pills" id="pairedStagePills" role="group" aria-label="Inspect causal stage">
+              <button class="stage-pill active" data-stage="0" type="button">1 · First H₁</button>
+              <button class="stage-pill" data-stage="1" type="button">2 · Write q₂</button>
+              <button class="stage-pill" data-stage="2" type="button">3 · Dedup</button>
+              <button class="stage-pill" data-stage="3" type="button">4 · Reader EM</button>
+            </div>
+            <p class="canvas-status" id="pairedStatusText">Step 1 · Fixed q₁ retrieves block H₁ (ranks 1–3) naming the bridge entity “Novel Y”</p>
+          </div>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 1 &mdash; Paired controlled second-search setup (interactive).</strong> Click a branch tab to dim the inactive run, or click any step pill to pin and inspect that stage (click again to resume). Because the frozen reader always receives the same first block $H_1$, comparing Writer A against Writer B holds first-step evidence constant and isolates the value of giving the <em>query writer</em> access to $H_1$. Source: Figure 1 of the paper.
+        </figcaption>
+      </figure>
+
+      <div class="col-prose">
+        <p>
+          Let $A_t$ and $B_t$ be the answer EM scores of the visible and blind writers after $t$ training batches (averaged across seeds 42&ndash;44 within each question before averaging across questions). We define the <strong>visibility gap</strong> $D_t$ and its <strong>training change</strong> $\Delta D$ as:
+        </p>
+        <div class="equation-display">
+          $$D_t = A_t - B_t, \qquad \Delta D = (A_{256} - A_0) - (B_{256} - B_0).$$
+        </div>
+        <p>
+          Subtracting $D_0$ removes whatever passage-reading skill the base model already possessed before RL. Because a positive $\Delta D$ could still occur if Writer B deteriorated, we always report $A_0, A_{256}, B_0, B_{256}$ alongside $\Delta D$. We also compare against three concrete baselines: repeating $q_1$ (adds no new passages after deduplication), a stronger zero-shot <strong>prompt control</strong> asking the initial writer to target a missing fact or entity without paraphrasing, and <strong>rejection-sampled SFT</strong> trained for one epoch on successful queries from the initial visible writer.
+        </p>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 2: HOTPOTQA LEARNING CURVE & HELD-OUT RESULTS
+         ================================================================ -->
+    <section class="content-section" id="hotpot">
+      <div class="col-prose">
+        <h2>2. HotpotQA: fast learning, and why initialization matters</h2>
+        <p>
+          On 32,000 held-out HotpotQA questions (split by disjoint pairs of supporting articles), the trained visible <code>Qwen3-8B</code> writer leads the trained blind writer by <strong>11.31 pp</strong> (95% bootstrap CI $[10.81, 11.83]$). Yet <strong>4.15 pp</strong> of that gap is already present at initialization: Writer A rises from <strong>48.59% &rarr; 55.76% EM</strong>, while Writer B remains flat at <strong>44.44% &rarr; 44.45%</strong>. Training therefore adds $\Delta D = \mathbf{+7.16\text{ pp}}$ $[6.71, 7.62]$ &mdash; positive in both retriever strata (`+6.91 pp` on BM25, `~+7.4 pp` on E5).
+        </p>
+        <p>
+          The stronger prompt lifts the initial writer to <strong>50.85% EM</strong> (versus 42.79% with the first block alone). Even so, trained Writer A beats the prompt control by <strong>+4.91 pp</strong> $[4.57, 5.25]$ and beats rejection-sampled SFT by <strong>+6.77 pp</strong> $[6.39, 7.17]$ (all planned HotpotQA tests Holm-adjusted $p &lt; 0.001$).
+        </p>
+      </div>
+
+      <!-- FIGURE 2: STATIC SVG LEARNING CURVE (EXACT DATA FROM curves.csv) -->
+      <figure class="col-wide figure-block">
+        <div class="svg-frame">
+          <svg viewBox="0 0 820 340" width="820" height="340" role="img" aria-label="Learning curve on 512 HotpotQA development questions across training batches 0 to 256. Visible writer A rises from 47.07% to 54.49% EM, mostly by batch 64 (52.80%), while blind writer B stays near 42.25% to 42.58%. Shaded bands indicate the min-to-max range across seeds 42, 43, and 44, not a confidence interval.">
+            <!-- Plot area: x in [78, 690] for batch 0..256; y in [34, 276] for EM 40..57 -->
+            <!-- Gridlines at y=42, 46, 50, 54 -->
+            <g stroke="#e2e8f0" stroke-width="1">
+              <line x1="78" y1="247.5" x2="690" y2="247.5" /> <!-- 42% -->
+              <line x1="78" y1="190.6" x2="690" y2="190.6" /> <!-- 46% -->
+              <line x1="78" y1="133.6" x2="690" y2="133.6" /> <!-- 50% -->
+              <line x1="78" y1="76.7" x2="690" y2="76.7" />   <!-- 54% -->
+            </g>
+
+            <!-- Y axis labels -->
+            <g font-family="JetBrains Mono, monospace" font-size="11.5" fill="#475569" text-anchor="end">
+              <text x="68" y="251.5">42%</text>
+              <text x="68" y="194.6">46%</text>
+              <text x="68" y="137.6">50%</text>
+              <text x="68" y="80.7">54%</text>
+            </g>
+
+            <!-- X axis -->
+            <line x1="78" y1="276" x2="690" y2="276" stroke="#94a3b8" stroke-width="1.2" />
+            <!-- X ticks: 0->78, 32->154.5, 64->231, 128->384, 192->537, 256->690 -->
+            <g stroke="#94a3b8" stroke-width="1.2">
+              <line x1="78" y1="276" x2="78" y2="282" />
+              <line x1="154.5" y1="276" x2="154.5" y2="282" />
+              <line x1="231" y1="276" x2="231" y2="282" />
+              <line x1="384" y1="276" x2="384" y2="282" />
+              <line x1="537" y1="276" x2="537" y2="282" />
+              <line x1="690" y1="276" x2="690" y2="282" />
+            </g>
+            <g font-family="JetBrains Mono, monospace" font-size="11.5" fill="#475569" text-anchor="middle">
+              <text x="78" y="298">0</text>
+              <text x="154.5" y="298">32</text>
+              <text x="231" y="298">64</text>
+              <text x="384" y="298">128</text>
+              <text x="537" y="298">192</text>
+              <text x="690" y="298">256</text>
+            </g>
+            <text x="384" y="324" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="600" fill="#334155">Training batches (64 questions &times; 4 trajectories per batch)</text>
+            <text x="22" y="158" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="600" fill="#334155" transform="rotate(-90 22 158)">Answer EM (%)</text>
+
+            <!-- Seed-range shaded band for Writer A (sea) -->
+            <!-- y(v) = 276 - (v - 40) * 14.2353 -->
+            <!-- A max: (0,47.07->175.4) (32,49.61->139.2) (64,53.13->89.1) (128,53.91->78.0) (192,54.10->75.3) (256,55.86->50.2) -->
+            <!-- A min: (256,52.73->94.8) (192,51.95->105.9) (128,52.93->91.9) (64,52.54->97.5) (32,49.41->142.0) (0,47.07->175.4) -->
+            <polygon points="78,175.4 154.5,139.2 231,89.1 384,78.0 537,75.3 690,50.2 690,94.8 537,105.9 384,91.9 231,97.5 154.5,142.0 78,175.4" fill="#00695f" fill-opacity="0.14" />
+
+            <!-- Seed-range shaded band for Writer B (rust) -->
+            <!-- B max: (0,42.58->239.3) (32,43.16->231.0) (64,42.77->236.6) (128,44.34->214.2) (192,42.77->236.6) (256,42.58->239.3) -->
+            <!-- B min: (256,41.99->247.7) (192,41.80->250.4) (128,42.19->244.8) (64,42.38->242.1) (32,42.38->242.1) (0,42.58->239.3) -->
+            <polygon points="78,239.3 154.5,231.0 231,236.6 384,214.2 537,236.6 690,239.3 690,247.7 537,250.4 384,244.8 231,242.1 154.5,242.1 78,239.3" fill="#9d4516" fill-opacity="0.14" />
+
+            <!-- Vertical annotation at batch 64 -->
+            <line x1="231" y1="93.8" x2="231" y2="240.2" stroke="#00695f" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6" />
+            <text x="239" y="167" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#00695f">D = 10.29 pp at batch 64</text>
+            <text x="239" y="181" font-family="Inter, sans-serif" font-size="10.5" fill="#475569">(~75% of total gap growth)</text>
+
+            <!-- Mean curve A: (0,47.07->175.4) (32,49.48->141.1) (64,52.80->93.8) (128,53.39->85.4) (192,53.32->86.4) (256,54.49->69.7) -->
+            <polyline points="78,175.4 154.5,141.1 231,93.8 384,85.4 537,86.4 690,69.7" fill="none" stroke="#00695f" stroke-width="2.5" />
+            <g fill="#00695f">
+              <circle cx="78" cy="175.4" r="4" />
+              <circle cx="154.5" cy="141.1" r="4" />
+              <circle cx="231" cy="93.8" r="4" />
+              <circle cx="384" cy="85.4" r="4" />
+              <circle cx="537" cy="86.4" r="4" />
+              <circle cx="690" cy="69.7" r="4" />
+            </g>
+
+            <!-- Mean curve B: (0,42.58->239.3) (32,42.77->236.6) (64,42.51->240.2) (128,43.10->231.9) (192,42.38->242.1) (256,42.25->244.0) -->
+            <polyline points="78,239.3 154.5,236.6 231,240.2 384,231.9 537,242.1 690,244.0" fill="none" stroke="#9d4516" stroke-width="2.3" stroke-dasharray="6 4" />
+            <g fill="#9d4516">
+              <rect x="74.5" y="235.8" width="7" height="7" />
+              <rect x="151" y="233.1" width="7" height="7" />
+              <rect x="227.5" y="236.7" width="7" height="7" />
+              <rect x="380.5" y="228.4" width="7" height="7" />
+              <rect x="533.5" y="238.6" width="7" height="7" />
+              <rect x="686.5" y="240.5" width="7" height="7" />
+            </g>
+
+            <!-- End labels -->
+            <text x="702" y="67" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#00695f">A visible</text>
+            <text x="702" y="83" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#00695f">54.49%</text>
+            <text x="702" y="241" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#9d4516">B blind</text>
+            <text x="702" y="257" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#9d4516">42.25%</text>
+          </svg>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 2 &mdash; HotpotQA development learning curve (512 fixed questions, Qwen3-8B).</strong> Points show means across training seeds 42, 43, and 44 at batches 0, 32, 64, 128, 192, and 256. <strong>Shaded bands denote the observed seed range (<code>seed_min</code> to <code>seed_max</code>), not a confidence interval.</strong> Roughly three quarters of the gap growth ($4.49 \to 12.24$ pp; final seed range $10.74\text{–}13.28$ pp) occurs by batch 64. Source: Figure 2 of the paper.
+        </figcaption>
+      </figure>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 3: BLOCK SWAP & ENTITY-LIST DIAGNOSTICS
+         ================================================================ -->
+    <section class="content-section" id="diagnostics">
+      <div class="col-prose">
+        <h2>3. Does the writer match the exact block &mdash; or extract better entities?</h2>
+        <p>
+          Seeing $H_1$ clearly helps Writer A, but <em>what</em> is it learning to use? We run two complementary diagnostics on HotpotQA.
+        </p>
+
+        <h3>Block-swap test ($H_1$ vs. $H_2$)</h3>
+        <p>
+          For every question, we take a second block $H_2$ from ranks 4&ndash;6 of the same first retrieval and let Writer A propose one query from $H_1$ and one from $H_2$. Let $Y_{ij}$ be EM when the reader receives $H_i$ plus deduplicated passages retrieved by the query generated from $H_j$. The matching interaction is:
+        </p>
+        <div class="equation-display">
+          $$I_t = \frac{Y_{11} + Y_{22} - Y_{12} - Y_{21}}{2}, \qquad \Delta I = I_{256} - I_0.$$
+        </div>
+        <p>
+          Averaging both swap directions cancels any query that is equally helpful with <em>either</em> block. On the 32,000 held-out HotpotQA questions, $I_t$ moves from $-0.05$ to $+0.54$ pp: an increase of only <strong>$\Delta I = +0.60$ pp</strong> $[0.34, 0.85]$ (`0.26 [-0.08, 0.61]` on BM25; `0.93 [0.56, 1.29]` on E5) &mdash; tiny compared to the `+7.16 pp` visibility gain.
+        </p>
+        <p>
+          Why do $\Delta D$ and $\Delta I$ diverge so sharply? A development breakdown explains the cancellation: when the reader kept ranks 1&ndash;3 ($H_1$), switching the writer to ranks 4&ndash;6 ($H_2$) became <strong>4.69 pp</strong> more costly after training ($\Delta h = +4.69$). Yet when the reader instead held ranks 4&ndash;6, giving the writer those same ranks rather than ranks 1&ndash;3 became <strong>3.34 pp less useful</strong> ($\Delta a = -3.34$). Queries written from the stronger block ($H_1$) increasingly helped <em>both</em> readers, so the two effects largely canceled in $\Delta I$. Importantly, $\Delta I / \Delta D$ cannot be interpreted as a "fraction of reasoning."
+        </p>
+
+        <h3>Entity-list input ablation (HotpotQA dev, 3,200 questions)</h3>
+        <p>
+          To probe which parts of $H_1$ the trained visible writer actually relies on, we perturb only Writer A's input at inference while keeping the reader's $H_1$ intact:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="left">Writer A input perturbation (HotpotQA dev, $n=3{,}200$)</th>
+                <th>EM (%)</th>
+                <th>Change vs. full (pp)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="sea-row">
+                <td class="left"><strong>Full passages ($H_1$)</strong></td>
+                <td><strong>54.8</strong></td>
+                <td>&mdash;</td>
+              </tr>
+              <tr>
+                <td class="left">Body text alone (titles removed)</td>
+                <td>54.7</td>
+                <td>&minus;0.06 [&minus;0.39, 0.26]</td>
+              </tr>
+              <tr>
+                <td class="left">Extracted capitalized phrases &amp; years (entity lists)</td>
+                <td>52.6</td>
+                <td>&minus;2.16 [&minus;2.85, &minus;1.48]</td>
+              </tr>
+              <tr>
+                <td class="left">Titles alone</td>
+                <td>45.7</td>
+                <td>&minus;9.12</td>
+              </tr>
+              <tr>
+                <td class="left">Missing-passage marker (distribution shift for A)</td>
+                <td>45.7</td>
+                <td>&minus;9.12</td>
+              </tr>
+              <tr>
+                <td class="left">Random text matched by word count</td>
+                <td>45.8</td>
+                <td>&minus;8.96</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-caption">
+          <strong>Table 1 &mdash; Exploratory HotpotQA development input ablation ($n=3{,}200$).</strong> Differences are computed from unrounded EM levels. Because replacing $H_1$ with a missing marker is a distribution shift for Writer A, this ablation complements &mdash; rather than replaces &mdash; comparison against separately trained Writer B. Source: Appendix D of the paper.
+        </p>
+
+        <div class="callout-note">
+          <strong>Careful interpretation (no overclaiming):</strong> Stripping passages down to lists of capitalized phrases and years retains <strong>52.6% EM</strong> &mdash; only <strong>2.16 pp</strong> $[1.48, 2.85]$ below full passages (and relative to the missing marker, the training advantage grew by `+4.94 pp` for entity lists vs. `+4.78 pp` for full passages). This does <em>not</em> prove a specific internal reasoning mechanism: the remaining 2.16 pp gap could reflect missing relational context, entities missed by the rule, or sensitivity to an unfamiliar list format.
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 4: 2WIKI PRACTICAL COMPARISONS & CROSS-MODEL TRANSFER
+         ================================================================ -->
+    <section class="content-section" id="transfer">
+      <div class="col-prose">
+        <h2>4. External transfer: 2WikiMultiHopQA, crossed access, and the Qwen3.5 reversal</h2>
+        <p>
+          We evaluate the frozen HotpotQA-trained adapters without further training on the full development sets of <strong>2WikiMultiHopQA</strong> (12,576 questions, 54,957 pooled passages) and <strong>MuSiQue-Ans</strong> (2,417 questions, 21,099 pooled passages), across three writer backbones (<code>Qwen3-8B</code>, <code>Llama-3.1-8B-Instruct</code>, <code>Qwen3.5-9B</code>) and two frozen evaluation readers (<code>Qwen3-8B</code> and <code>Mistral-7B-Instruct-v0.3</code>).
+        </p>
+
+        <h3>Two practical alternatives on 2WikiMultiHopQA (Qwen3-8B)</h3>
+        <ol>
+          <li><strong>Can a deeper first search replace the second query?</strong> Giving the reader ranks 1&ndash;6 of $q_1$ yields <strong>33.30% EM</strong> (virtually identical to ranks 1&ndash;3 at 33.31%). Trained visible Writer A reaches <strong>43.68% EM</strong> &mdash; a margin of <strong>+10.38 pp</strong> $[9.64, 11.46]$. Crucially, <strong>+7.47 pp</strong> of that advantage was already present before training ($A_0 = 40.78\%$ vs. $33.30\%$, computed before rounding), while RL adds <strong>+2.91 pp</strong> $[2.43, 3.59]$ over its own initialization (and `+2.16 pp` over the stronger prompt at 41.52%, `+2.39 pp` over SFT at 41.29%). Equalizing every reader to exactly 6 distinct passages (backfilling from $q_1$ rank 4+) preserves the result: A reaches <strong>43.06%</strong> (`+9.76 pp` over deeper first search; $\Delta D = +3.14$ pp $[2.55, 3.99]$).</li>
+          <li><strong>Can inference-time passage access substitute for training with passages?</strong> When we show $H_1$ at inference to <em>both</em> trained writers, blind-trained Writer B jumps from <strong>33.78% &rarr; 40.56%</strong> (`+6.77 pp`), yet visible-trained Writer A still leads by <strong>+3.13 pp</strong> $[2.75, 3.63]$ (`43.68%` vs. `40.56%`, unrounded difference). Conversely, under hidden inference input, A leads B by only `+0.15 pp` $[-0.08, 0.49]$.</li>
+        </ol>
+      </div>
+
+      <!-- FIGURE 3: INTERACTIVE CANVAS — 2WIKI DECOMPOSITION, CROSSED ACCESS & MODEL REVERSAL -->
+      <figure class="col-wide figure-block">
+        <div class="canvas-card">
+          <div class="canvas-head">
+            <p class="canvas-title">Interactive explorer &mdash; Anatomy of the 2Wiki margin &amp; cross-model trajectories</p>
+            <div class="seg-bar" id="decompTabs" role="tablist" aria-label="Decomposition lens">
+              <button class="seg-btn active" data-view="headline" type="button">1 · Headline (+10.38)</button>
+              <button class="seg-btn" data-view="decompose" type="button">2 · Init vs. RL</button>
+              <button class="seg-btn" data-view="crossed" type="button">3 · Crossed Access (+3.13)</button>
+              <button class="seg-btn" data-view="models" type="button">4 · Models &amp; Reversal</button>
+            </div>
+          </div>
+
+          <canvas id="canvasDecompExplorer" class="canvas-stage" width="940" height="410" role="img" aria-label="Interactive chart decomposing the +10.38 pp 2WikiMultiHopQA margin for Qwen3-8B into +7.47 pp pre-existing at initialization and +2.91 pp from RL, comparing against crossed inference access (+3.13 pp), and contrasting cross-model trajectories across 2Wiki and MuSiQue including the Qwen3.5-9B reversal (Delta D = -2.57 pp)."></canvas>
+
+          <div class="canvas-foot">
+            <p class="canvas-status" id="decompTakeaway"></p>
+          </div>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 3 &mdash; Decomposing 2WikiMultiHopQA (+10.38 pp) and cross-model transfer (interactive).</strong> Step through the four lenses above: first see the headline margin over deeper first search (`+10.38 pp`), peel off the pre-existing initialization advantage (`+7.47 pp`, 72%) from RL (`+2.91 pp`), test crossed inference access (`+3.13 pp` at common visible input), and finally compare all three writers on 2Wiki vs. MuSiQue where <code>Qwen3.5-9B</code> reverses (`ΔD = −2.57 pp`). Source: Tables 1, 3, and Section 5.6 of the paper.
+        </figcaption>
+      </figure>
+
+      <div class="col-prose">
+        <h3>Transfer across writers and readers &mdash; and the Qwen3.5-9B reversal on MuSiQue</h3>
+        <p>
+          Table 2 shows the complete transfer matrix across writers and readers. On 2Wiki, switching the evaluation reader from <code>Qwen3-8B</code> to <code>Mistral-7B-Instruct-v0.3</code> changes $\Delta D$ by only 0.01 pp for both Qwen and Llama writers. Meanwhile, ranking models by $\Delta D$ alone can mislead: <code>Llama-3.1-8B-Instruct</code> shows a larger $\Delta D$ (`+7.10 pp` vs. `+2.58 pp` for <code>Qwen3-8B</code>) largely because Llama starts much lower (`36.45%` vs. `40.78%`), while both trained visible writers converge within 1 pp (`44.66%` vs. `43.68%`).
+        </p>
+        <p>
+          The sharpest boundary appears on <strong>MuSiQue</strong> with <strong><code>Qwen3.5-9B</code></strong> (which starts with the highest visible score, `19.20%`): both writers improve during RL (`A`: `19.20% &rarr; 20.88%`, `+1.68 pp`; `B`: `11.38% &rarr; 15.63%`, `+4.25 pp`). Because the blind writer improves faster, <strong>$\Delta D = -2.57$ pp $[-4.29, -1.23]$</strong> &mdash; the visibility gap <em>shrinks</em> even though both models improve and visible `A` still leads `B` by `5.25 pp`. Model size, architecture, initial capability, and adapter coverage all differ between the two Qwen generations, so this shows a clear regime boundary rather than a simple scaling law.
+        </p>
+      </div>
+
+      <div class="table-section-wide">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="left">Writer</th>
+                <th class="left">Reader</th>
+                <th>$A_0$</th>
+                <th>$B_0$</th>
+                <th>$A_{256}$</th>
+                <th>$B_{256}$</th>
+                <th>$D_{256}$</th>
+                <th>$\Delta D$ (pp)</th>
+                <th>95% CI for $\Delta D$</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group-row"><td colspan="9">2WikiMultiHopQA (12,576 questions)</td></tr>
+              <tr>
+                <td class="left">Qwen3-8B</td><td class="left">Qwen3-8B</td>
+                <td>40.78</td><td>33.46</td><td>43.68</td><td>33.78</td><td>9.90</td><td class="num-sea"><strong>+2.58</strong></td><td>[2.00, 3.42]</td>
+              </tr>
+              <tr>
+                <td class="left">Qwen3-8B</td><td class="left">Mistral-7B</td>
+                <td>28.75</td><td>22.17</td><td>31.56</td><td>22.38</td><td>9.18</td><td class="num-sea"><strong>+2.59</strong></td><td>[1.99, 3.15]</td>
+              </tr>
+              <tr>
+                <td class="left">Llama-3.1-8B</td><td class="left">Qwen3-8B</td>
+                <td>36.45</td><td>33.41</td><td>44.66</td><td>34.53</td><td>10.13</td><td class="num-sea"><strong>+7.10</strong></td><td>[6.47, 7.74]</td>
+              </tr>
+              <tr>
+                <td class="left">Llama-3.1-8B</td><td class="left">Mistral-7B</td>
+                <td>24.70</td><td>22.32</td><td>32.62</td><td>23.13</td><td>9.48</td><td class="num-sea"><strong>+7.11</strong></td><td>[6.44, 8.10]</td>
+              </tr>
+              <tr>
+                <td class="left">Qwen3.5-9B</td><td class="left">Qwen3-8B</td>
+                <td>43.05</td><td>33.18</td><td>44.50</td><td>33.99</td><td>10.50</td><td class="num-navy"><strong>+0.64</strong></td><td>[0.14, 1.08]</td>
+              </tr>
+
+              <tr class="group-row"><td colspan="9">MuSiQue-Ans (2,417 questions, descriptive)</td></tr>
+              <tr>
+                <td class="left">Qwen3-8B</td><td class="left">Qwen3-8B</td>
+                <td>15.43</td><td>11.42</td><td>20.77</td><td>12.26</td><td>8.51</td><td class="num-sea"><strong>+4.50</strong></td><td>[3.44, 6.01]</td>
+              </tr>
+              <tr>
+                <td class="left">Qwen3-8B</td><td class="left">Mistral-7B</td>
+                <td>10.76</td><td>7.49</td><td>14.21</td><td>8.58</td><td>5.63</td><td class="num-sea"><strong>+2.36</strong></td><td>[1.43, 3.75]</td>
+              </tr>
+              <tr>
+                <td class="left">Llama-3.1-8B</td><td class="left">Qwen3-8B</td>
+                <td>16.38</td><td>12.78</td><td>21.36</td><td>15.83</td><td>5.53</td><td class="num-sea"><strong>+1.93</strong></td><td>[0.63, 3.84]</td>
+              </tr>
+              <tr>
+                <td class="left">Llama-3.1-8B</td><td class="left">Mistral-7B</td>
+                <td>11.75</td><td>8.61</td><td>14.92</td><td>11.34</td><td>3.59</td><td>+0.44</td><td>[&minus;0.79, 2.31]</td>
+              </tr>
+              <tr class="highlight-row">
+                <td class="left"><strong>Qwen3.5-9B</strong></td><td class="left"><strong>Qwen3-8B</strong></td>
+                <td>19.20</td><td>11.38</td><td>20.88</td><td>15.63</td><td>5.25</td><td class="num-rust"><strong>&minus;2.57</strong></td><td>[&minus;4.29, &minus;1.23]</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-caption">
+          <strong>Table 2 &mdash; External transfer across writers and frozen readers.</strong> Scores are EM (%); gaps $D_{256}$ and $\Delta D$ are in percentage points calculated from unrounded values. On MuSiQue, <code>Qwen3.5-9B</code> shows a negative $\Delta D$ because both writers improve, with blind $B$ gaining more (`+4.25` vs. `+1.68 pp`). Source: Table 1 of the paper.
+        </p>
+      </div>
+
+      <div class="col-prose">
+
+        <p>
+          <em>Note on missing-evidence subgroups (2Wiki):</em> Among questions with exactly two supporting passages and exactly one found in $H_1$, compositional questions ($C, n=4{,}265$) jump in two-support coverage from `58.1% &rarr; 88.0%` (`+29.9 pp [27.3, 32.2]`), and comparison questions ($K, n=615$) jump from `38.7% &rarr; 78.6%`. Their EM gain difference (`7.10` vs. `6.12`, diff `+0.97 pp [-1.84, 3.68]`) remains unresolved. Meanwhile, on 2,389 comparison questions where <em>both</em> supports were already in $H_1$, trained Writer A loses `2.19 pp [-3.2, -1.2]` relative to its start &mdash; a reminder that a forced second search can hurt when evidence is already complete.
+        </p>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 5: EXPLORATORY LIVE WEB CHECK (PERPLEXITY FAST)
+         ================================================================ -->
+    <section class="content-section" id="web">
+      <div class="col-prose">
+        <h2>5. Exploratory live web check: novel URLs do not guarantee better answers</h2>
+        <p>
+          Do local Wikipedia gains automatically carry over to live web search? On December 18, 2026, we ran an exploratory test using the <strong>Perplexity Search API (Fast mode)</strong> (US region, English, 3 results, 512-token page cap; 1,850 searches totaling $1.85, median latency 327 ms / 319 ms) with our frozen seed-42 <code>Qwen3-8B</code> checkpoints and no web training.
+        </p>
+        <p>
+          <strong>Question screening and selection:</strong> Starting from 500 eligible local development questions (183 HotpotQA, 202 2Wiki, 115 MuSiQue) screened to exclude training overlaps, duplicates, reference-answer leaks, and personal information (which favors questions about places, works, and organizations), we additionally screened all 2,500 outgoing second-query proposals for contact details, personal names, and biographical terms &mdash; blocking 1,149 proposals and leaving 1,350 executed second searches.
+        </p>
+      </div>
+
+      <!-- FIGURE 4: STATIC SVG FOREST PLOT FOR PERPLEXITY FAST -->
+      <figure class="col-wide figure-block">
+        <div class="svg-frame">
+          <svg viewBox="0 0 820 265" width="820" height="265" role="img" aria-label="Paired forest plot for exploratory live web search on Perplexity Fast comparing trained A256 against initial A0, trained blind B256, and the prompt control. New URL share rises +17.63 pp [12.69, 22.80] vs A0 on 155 pairs, while Answer EM changes by -1.30 pp [-5.19, 1.95] on 154 pairs, crossing zero.">
+            <!-- Scale: -8 to +26 pp mapped to x=350..760 (12.06 px per pp); zero at x = 350 + 8*12.06 = 446.5 -->
+            <g stroke="#e2e8f0" stroke-width="1">
+              <line x1="386.2" y1="26" x2="386.2" y2="215" /> <!-- -5 -->
+              <line x1="506.8" y1="26" x2="506.8" y2="215" /> <!-- +5 -->
+              <line x1="567.1" y1="26" x2="567.1" y2="215" /> <!-- +10 -->
+              <line x1="627.4" y1="26" x2="627.4" y2="215" /> <!-- +15 -->
+              <line x1="687.7" y1="26" x2="687.7" y2="215" /> <!-- +20 -->
+              <line x1="748.0" y1="26" x2="748.0" y2="215" /> <!-- +25 -->
+            </g>
+            <!-- Zero reference line -->
+            <line x1="446.5" y1="22" x2="446.5" y2="218" stroke="#475569" stroke-width="1.4" stroke-dasharray="4 3" />
+
+            <!-- Axis labels -->
+            <g font-family="JetBrains Mono, monospace" font-size="11" fill="#64748b" text-anchor="middle">
+              <text x="386.2" y="234">-5</text>
+              <text x="446.5" y="234" font-weight="700" fill="#0f172a">0</text>
+              <text x="506.8" y="234">+5</text>
+              <text x="567.1" y="234">+10</text>
+              <text x="627.4" y="234">+15</text>
+              <text x="687.7" y="234">+20</text>
+              <text x="748.0" y="234">+25</text>
+            </g>
+            <text x="555" y="255" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Paired difference A₂₅₆ &minus; control (percentage points, 95% bootstrap CI)</text>
+
+            <!-- Group 1: New URLs (sea) -->
+            <text x="16" y="42" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#00695f">New URL share (%)</text>
+            <!-- vs A0 (155 pairs): +17.63 [12.69, 22.80] -> x_lo=599.5, x_mid=659.1, x_hi=721.5 -->
+            <text x="200" y="64" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#0f172a">vs. A₀ init (n=155)</text>
+            <text x="332" y="64" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#00695f">+17.63 [12.69, 22.80]</text>
+            <line x1="599.5" y1="60" x2="721.5" y2="60" stroke="#00695f" stroke-width="2.2" />
+            <line x1="599.5" y1="55" x2="599.5" y2="65" stroke="#00695f" stroke-width="1.5" />
+            <line x1="721.5" y1="55" x2="721.5" y2="65" stroke="#00695f" stroke-width="1.5" />
+            <circle cx="659.1" cy="60" r="4.5" fill="#00695f" />
+
+            <!-- vs B256 (139 pairs): +14.15 [7.91, 20.14] -> x_lo=541.9, x_mid=617.1, x_hi=689.4 -->
+            <text x="200" y="90" text-anchor="end" font-family="Inter, sans-serif" font-size="12" fill="#334155">vs. B₂₅₆ blind (n=139)</text>
+            <text x="332" y="90" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#00695f">+14.15 [7.91, 20.14]</text>
+            <line x1="541.9" y1="86" x2="689.4" y2="86" stroke="#00695f" stroke-width="2.2" />
+            <line x1="541.9" y1="81" x2="541.9" y2="91" stroke="#00695f" stroke-width="1.5" />
+            <line x1="689.4" y1="81" x2="689.4" y2="91" stroke="#00695f" stroke-width="1.5" />
+            <circle cx="617.1" cy="86" r="4.5" fill="#00695f" />
+
+            <!-- vs Prompt (169 pairs): +2.96 [-1.18, 6.90] -> x_lo=432.3, x_mid=482.2, x_hi=529.7 -->
+            <text x="200" y="116" text-anchor="end" font-family="Inter, sans-serif" font-size="12" fill="#334155">vs. Prompt (n=169)</text>
+            <text x="332" y="116" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569">+2.96 [&minus;1.18, 6.90]</text>
+            <line x1="432.3" y1="112" x2="529.7" y2="112" stroke="#00695f" stroke-width="2.0" opacity="0.7" />
+            <line x1="432.3" y1="107" x2="432.3" y2="117" stroke="#00695f" stroke-width="1.4" opacity="0.7" />
+            <line x1="529.7" y1="107" x2="529.7" y2="117" stroke="#00695f" stroke-width="1.4" opacity="0.7" />
+            <circle cx="482.2" cy="112" r="4.2" fill="#00695f" opacity="0.8" />
+
+            <!-- Divider -->
+            <line x1="16" y1="130" x2="770" y2="130" stroke="#e2e8f0" stroke-width="1" />
+
+            <!-- Group 2: Answer EM (rust) -->
+            <text x="16" y="148" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#9d4516">Answer EM (pp)</text>
+            <!-- vs A0 (154 pairs): -1.30 [-5.19, 1.95] -> x_lo=383.9, x_mid=430.8, x_hi=470.0 -->
+            <text x="200" y="170" text-anchor="end" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#0f172a">vs. A₀ init (n=154)</text>
+            <text x="332" y="170" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#9d4516">&minus;1.30 [&minus;5.19, 1.95]</text>
+            <line x1="383.9" y1="166" x2="470.0" y2="166" stroke="#9d4516" stroke-width="2.2" />
+            <line x1="383.9" y1="161" x2="383.9" y2="171" stroke="#9d4516" stroke-width="1.5" />
+            <line x1="470.0" y1="161" x2="470.0" y2="171" stroke="#9d4516" stroke-width="1.5" />
+            <circle cx="430.8" cy="166" r="4.5" fill="#9d4516" />
+
+            <!-- vs B256 (138 pairs): +3.62 [-2.17, 9.42] -> x_lo=420.3, x_mid=490.2, x_hi=560.1 -->
+            <text x="200" y="196" text-anchor="end" font-family="Inter, sans-serif" font-size="12" fill="#334155">vs. B₂₅₆ blind (n=138)</text>
+            <text x="332" y="196" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569">+3.62 [&minus;2.17, 9.42]</text>
+            <line x1="420.3" y1="192" x2="560.1" y2="192" stroke="#9d4516" stroke-width="2.0" opacity="0.8" />
+            <line x1="420.3" y1="187" x2="420.3" y2="197" stroke="#9d4516" stroke-width="1.4" opacity="0.8" />
+            <line x1="560.1" y1="187" x2="560.1" y2="197" stroke="#9d4516" stroke-width="1.4" opacity="0.8" />
+            <circle cx="490.2" cy="192" r="4.2" fill="#9d4516" opacity="0.85" />
+
+            <!-- vs Prompt (168 pairs): -0.60 [-2.98, 1.79] -> x_lo=410.6, x_mid=439.3, x_hi=468.1 -->
+            <text x="200" y="220" text-anchor="end" font-family="Inter, sans-serif" font-size="12" fill="#334155">vs. Prompt (n=168)</text>
+            <text x="332" y="220" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#475569">&minus;0.60 [&minus;2.98, 1.79]</text>
+            <line x1="410.6" y1="216" x2="468.1" y2="216" stroke="#9d4516" stroke-width="2.0" opacity="0.7" />
+            <line x1="410.6" y1="211" x2="410.6" y2="221" stroke="#9d4516" stroke-width="1.4" opacity="0.7" />
+            <line x1="468.1" y1="211" x2="468.1" y2="221" stroke="#9d4516" stroke-width="1.4" opacity="0.7" />
+            <circle cx="439.3" cy="216" r="4.2" fill="#9d4516" opacity="0.75" />
+          </svg>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 4 &mdash; Exploratory live web search (Perplexity Fast, Dec 18, 2026, seed-42 checkpoints).</strong> Against initial visible writer $A_0$, RL raises the share of new URLs by <strong>+17.63 pp</strong> $[12.69, 22.80]$ on 155 pairs (394/465 vs. 312/465), while Answer EM changes by <strong>&minus;1.30 pp</strong> $[-5.19, 1.95]$ on 154 pairs &mdash; an interval that proves neither improvement nor degradation. Source: Table 8 (Appendix E) of the paper.
+        </figcaption>
+      </figure>
+
+      <div class="col-prose">
+        <div class="callout-warn">
+          <strong>What this exploratory check does and does not show:</strong> On the 154 paired questions with both reader outputs, the first web block alone yielded 82 correct answers; adding the second search yielded 91 for $A_{256}$ and 93 for $A_0$ (among the 62 pairs where $A_{256}$ fetched more new URLs, 55 tied, 2 favored $A_{256}$, and 5 favored $A_0$). The interval $[-5.19, 1.95]$ is wide and consistent with zero &mdash; it proves neither gain nor harm on the live web, and underscores that fetching a new URL is not the same as supplying a missing fact.
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule" />
+
+    <!-- ================================================================
+         SECTION 6: PRACTICAL TAKEAWAY & LIMITATIONS
+         ================================================================ -->
+    <section class="content-section" id="limits">
+      <div class="col-prose">
+        <h2>6. Practical takeaway &amp; limitations of a two-step study</h2>
+
+        <div class="card-grid">
+          <div class="info-card">
+            <h3>Practical takeaway</h3>
+            <p>
+              Before spending RL compute to train a multi-step query writer, measure <strong>both starting points</strong> and <strong>both learning trajectories</strong>. On 2Wiki, 72% of the headline `+10.38 pp` gain over deeper single search is already available at initialization (`+7.47 pp`), and simply showing passages at inference to a blind-trained writer recovers `+6.77 pp`. Training with passage access adds a real `+3.13 pp` at common visible input &mdash; worth measuring directly against a stronger prompt (`+2.16 pp` remaining) and SFT (`+2.39 pp` remaining).
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>Limits of a fixed two-step schedule</h3>
+            <p>
+              Fixing two search slots isolates the second query cleanly, but does not study learned stopping, longer horizons, or alternative reward readers beyond frozen <code>Qwen3-8B</code>. As the 2Wiki comparison subset shows (`-2.19 pp` when both supports are already in $H_1$), forcing a second query can actively hurt when step one already succeeded.
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>Evaluation &amp; statistical scope</h3>
+            <p>
+              HotpotQA splits separate supporting-article pairs, though individual articles and answers can recur. External 2Wiki and MuSiQue passage pools simplify retrieval relative to web-scale corpora. Exact Match misses valid paraphrases, and all main bootstrap intervals condition on three training seeds (42&ndash;44).
+            </p>
+          </div>
+          <div class="info-card">
+            <h3>Compute &amp; availability</h3>
+            <p>
+              Local main experiments used 61.54 NVIDIA H200 GPU-hours across 249 jobs (39.05 h original series + 22.49 h extension); the live web check and its pilot used ~0.10 H200-h each. The experiment code and frozen HotpotQA split IDs were prepared as an anonymous review package; live web queries and snippets are excluded.
+            </p>
+          </div>
+        </div>
+
+        <h3>References</h3>
+        <ol class="ref-list">
+          <li>Jin et al. (2025). <em>Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning</em>. COLM 2025 / <a href="https://arxiv.org/abs/2503.09516" target="_blank" rel="noopener">arXiv:2503.09516</a>.</li>
+          <li>Trivedi et al. (2023). <em>Interleaving Retrieval with Chain-of-Thought Reasoning for Knowledge-Intensive Multi-Step Questions (IRCoT)</em>. <a href="https://aclanthology.org/2023.acl-long.557/" target="_blank" rel="noopener">ACL 2023</a>.</li>
+          <li>Zhao et al. (2026). <em>Retrieval, Reward, and Training Protocols: What Matters in Training Search Agents?</em> <a href="https://arxiv.org/abs/2605.27881" target="_blank" rel="noopener">arXiv:2605.27881</a>.</li>
+          <li>Chou et al. (2026). <em>Only Ask What You Don't Know: Grounded Delta Planning for Efficient Multi-step RAG (GDP-RAG)</em>. <a href="https://arxiv.org/abs/2606.22681" target="_blank" rel="noopener">arXiv:2606.22681</a>.</li>
+          <li>Shao et al. (2024). <em>DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models (GRPO)</em>. <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">arXiv:2402.03300</a>.</li>
+          <li>Yang et al. (2018), Ho et al. (2020), Trivedi et al. (2021). <em>HotpotQA</em> (<a href="https://arxiv.org/abs/1809.09600" target="_blank" rel="noopener">1809.09600</a>), <em>2WikiMultiHopQA</em> (<a href="https://arxiv.org/abs/2011.01060" target="_blank" rel="noopener">2011.01060</a>), <em>MuSiQue</em> (<a href="https://arxiv.org/abs/2108.00573" target="_blank" rel="noopener">2108.00573</a>).</li>
+          <li>Wang et al. (2022), Hu et al. (2021), Yang et al. (2025). <em>E5</em> (<a href="https://arxiv.org/abs/2212.03533" target="_blank" rel="noopener">2212.03533</a>), <em>LoRA</em> (<a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">2106.09685</a>), <em>Qwen3</em> (<a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener">2505.09388</a>).</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="col-wide" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <strong>Iaroslav Ivanov</strong> &middot;
+        <a href="assets/paper.pdf" target="_blank" rel="noopener">Download full paper (PDF, 12 pp.)</a> &middot;
+        <a href="../../">All blog posts</a> &middot;
+        <a href="../../../">About</a>
+      </div>
+      <div class="muted">
+        Preprint adaptation &middot; December 19, 2026
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

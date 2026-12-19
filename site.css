@@ -384,7 +384,8 @@ a:hover {
   margin-top: 0.9rem;
 }
 
-.post-preview-video video {
+.post-preview-video video,
+.post-preview-video canvas {
   width: 100%;
   height: auto;
   display: block;
